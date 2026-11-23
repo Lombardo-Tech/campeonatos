@@ -1,5 +1,5 @@
 import { downloadMatchActPDF } from './acta.js';
-import { isKnockoutStage, knockoutTies } from './knockout.js';
+import { isKnockoutStage, knockoutTies, stageDisplayName } from './knockout.js';
 import { db } from './firebase.js';
 import { ref, onValue, set } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js';
 import { esc, timeLabel, dateLabel, normalize } from './common.js';
@@ -235,9 +235,10 @@ function selectedPublicStage(){
   const stages = state.tournaments[state.tid]?.format?.stages || [];
   const options = stages.length ? stages : [{id:'', name:'Fase de grupos', type:'round_robin'}];
   if (state.manualPhaseTournamentId !== state.tid || !options.some(stage => stage.id === state.phaseId)) {
-    const started = Object.values(state.matches).filter(match =>
-      ['finalizado', 'en juego', 'descanso'].includes(String(match.status).toLowerCase()));
-    const current = options.findLast(stage => started.some(match => matchIsInStage(match, stage))) || options[0];
+    const matches = Object.values(state.matches);
+    const current = options.findLast(stage => matches.some(match =>
+      matchIsInStage(match, stage) && (isKnockoutStage(stage) ||
+        ['finalizado', 'en juego', 'descanso'].includes(String(match.status).toLowerCase())))) || options[0];
     if (state.phaseId !== current.id) {
       state.phaseId = current.id;
       state.dateFilter = 'all';
@@ -245,7 +246,7 @@ function selectedPublicStage(){
     }
   }
   const select = $('#phaseSelector');
-  select.innerHTML = options.map(stage => '<option value="' + esc(stage.id) + '">' + esc(stage.name) + '</option>').join('');
+  select.innerHTML = options.map(stage => '<option value="' + esc(stage.id) + '">' + esc(stageDisplayName(stage)) + '</option>').join('');
   select.disabled = false;
   select.value = state.phaseId;
   return options.find(stage => stage.id === state.phaseId);

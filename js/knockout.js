@@ -2,6 +2,17 @@ export function isKnockoutStage(stage) {
   return stage?.type === 'knockout' || stage?.type === 'final';
 }
 
+const knockoutStageLabels = new Map([
+  ['ronda de 8', 'Octavos de final'],
+  ['ronda de 4', 'Cuartos de final'],
+  ['ronda de 2', 'Semifinales']
+]);
+
+export function stageDisplayName(stage) {
+  const name = stage.name || 'Fase';
+  return isKnockoutStage(stage) ? knockoutStageLabels.get(name.trim().toLowerCase()) || name : name;
+}
+
 export function knockoutTies(stage, matches) {
   const groups = new Map();
   for (const match of matches) {

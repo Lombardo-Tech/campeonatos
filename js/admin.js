@@ -1,5 +1,5 @@
 import { downloadMatchActPDF } from './acta.js';
-import { isKnockoutStage, knockoutTies } from './knockout.js';
+import { isKnockoutStage, knockoutTies, stageDisplayName } from './knockout.js';
 import { db, auth } from './firebase.js';
 import { guardAdmin, signOut } from './auth.js';
 import { ref, get, set, update, remove, onValue } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js';
@@ -197,15 +197,12 @@ function renderAdminDateFilters(){
 
   const stagesById = new Map(stages().map(stage => [stage.id, stage]));
   const rounds = new Map();
-  const startedRounds = new Set();
   const dates = new Map();
   for (const match of Object.values(S.matches)) {
     const stage = stagesById.get(match.stageId);
     const key = adminCalendarFilterKey(match, stage);
     if (isKnockoutStage(stage)) {
-      const label = /^ronda de 8$/i.test(stage.name?.trim()) ? 'Octavos de final' : stage.name;
-      rounds.set(key, label);
-      if (['en juego', 'descanso', 'finalizado'].includes(String(match.status).toLowerCase())) startedRounds.add(key);
+      rounds.set(key, stageDisplayName(stage));
     } else if (key !== '::' && !dates.has(key)) {
       const label = dateLabelForMatch(match);
       const round = Number(match.roundNumber) || Number(label.match(/\d+/)?.[0] || 0);
@@ -217,7 +214,7 @@ function renderAdminDateFilters(){
   const orderedDates = [...dates].sort(([, a], [, b]) => a.stageId.localeCompare(b.stageId)
     || b.round - a.round || b.label.localeCompare(a.label, 'es', {numeric: true}));
   const filters = [...orderedRounds, ...orderedDates.map(([key, date]) => [key, date.label])];
-  const currentRound = orderedRounds.find(([key]) => startedRounds.has(key))?.[0];
+  const currentRound = orderedRounds[0]?.[0];
   const latest = currentRound || [...dates].sort(([, a], [, b]) => b.round - a.round)[0]?.[0] || filters[0]?.[0] || 'all';
   if (S.dateFilterAuto || (S.dateFilter !== 'all' && !rounds.has(S.dateFilter) && !dates.has(S.dateFilter))) {
     S.dateFilter = latest;
