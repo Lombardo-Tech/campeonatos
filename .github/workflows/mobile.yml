@@ -1,0 +1,43 @@
+name: Compilar Campeonatos
+on:
+  workflow_dispatch:
+  push:
+    branches: [rediseno-final-movil]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        if: runner.os == 'Linux'
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run sync
+      - if: runner.os == 'Linux'
+        run: bash android/gradlew -p android assembleDebug
+      - if: runner.os == 'macOS'
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath output CODE_SIGNING_ALLOWED=NO build
+          ditto -c -k --keepParent output/Build/Products/Debug-iphonesimulator/App.app Campeonatos-simulador.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ runner.os == 'Linux' && 'Campeonatos-Android' || 'Campeonatos-iOS-simulador' }}
+          if-no-files-found: error
+          path: |
+            mobile/android/app/build/outputs/apk/debug/*.apk
+            mobile/Campeonatos-simulador.zip
