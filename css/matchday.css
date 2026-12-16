@@ -52,7 +52,7 @@
   body[data-screen] #tournamentPickerButton .picker-current-text small {color:#bce7d3}
   body[data-screen] .picker-chevron {background:transparent;border:0;width:20px}
   body[data-screen] .hero-copy > .cup-tools {margin:0; gap:5px; justify-content:end}
-  body[data-screen] .hero-copy > .cup-tools button {
+  body[data-screen] .hero-copy > .cup-tools :is(button,a) {
     border:1px solid #ffffff55; background:#ffffff12; color:white; padding:4px 8px;
     font-size:11px; min-height:38px; line-height:1.15; max-width:70px;
   }
@@ -117,7 +117,7 @@ body[data-screen] .hero-copy > .cup-tools #shareCup {max-width:62px;padding-inli
 #betPage .empty {background:white;color:#163629}
 #featured .featured-match {cursor:pointer}
 @media(max-width:360px){
-  body[data-screen] .hero-copy > .cup-tools button {max-width:60px;font-size:10px;padding-inline:3px}
+  body[data-screen] .hero-copy > .cup-tools :is(button,a) {max-width:60px;font-size:10px;padding-inline:3px}
   body[data-screen] .hero-copy > .cup-tools #shareCup {max-width:52px}
   body[data-screen] #tournamentPickerButton .picker-current-text b {font-size:12px}
   .match-nav a {font-size:10px}
@@ -128,7 +128,7 @@ body[data-screen] .hero-copy > .cup-tools #shareCup {max-width:62px;padding-inli
   body[data-screen] main {display:flex;flex-direction:column}
   body[data-screen] #solicitar {order:2}
   body[data-screen] .hero-copy > .cup-tools {min-width:0}
-  body[data-screen] .hero-copy > .cup-tools button {white-space:normal}
+  body[data-screen] .hero-copy > .cup-tools :is(button,a) {white-space:normal}
 }
 #featured .challenge {
   display:flex;justify-content:center;align-items:center;gap:10px;min-height:38px;

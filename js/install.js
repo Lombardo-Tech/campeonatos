@@ -3,6 +3,7 @@
   const display = matchMedia('(display-mode: standalone)');
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = !ios && (navigator.userAgentData?.platform === 'Android' || /Android/i.test(navigator.userAgent));
   const url = new URL(location.href);
   try {
     const last = localStorage.getItem('campeonatos:last');
@@ -14,7 +15,9 @@
 
   picker.parentElement.insertAdjacentHTML('afterend', `
     <div class="cup-tools">
-      <button id="installApp" type="button">Instalar</button>
+      ${android
+        ? '<a id="installApp" href="./downloads/Campeonatos-V1.1.apk" download aria-label="Instalar Campeonatos para Android, descargar APK de 4,6 MB">Instalar</a>'
+        : '<button id="installApp" type="button">Instalar</button>'}
       <button id="shareCup">Compartir QR</button>
     </div>
     <dialog id="cupDialog" aria-labelledby="cupTitle">
@@ -55,13 +58,14 @@
   new MutationObserver(remember).observe(picker, {attributes:true, attributeFilter:['data-tournament']});
   remember();
   function updateInstall() {
-    install.hidden = display.matches || navigator.standalone === true;
+    install.hidden = !android && (display.matches || navigator.standalone === true);
   }
   updateInstall();
   display.addEventListener('change', updateInstall);
   window.addEventListener('beforeinstallprompt', event => {
     if (ios) return;
     event.preventDefault();
+    if (android) return;
     promptEvent = event;
     if (dialog.open && !help.hidden) {
       help.innerHTML = '<button type="button" class="install-now">Instalar ahora</button>';
@@ -72,6 +76,7 @@
     }
   });
   window.addEventListener('appinstalled', () => {
+    if (android) return;
     promptEvent = null;
     install.hidden = true;
     if (dialog.open && !help.hidden) dialog.close();
@@ -102,6 +107,7 @@
   install.onclick = async () => {
     if (prompting) return;
     remember();
+    if (android) return; // Let the browser handle the download link.
     if (ios) {
       const home = new URL('./', location.href);
       const id = picker.dataset.tournament || new URLSearchParams(location.search).get('t');

@@ -1,4 +1,4 @@
-const CACHE = 'campeonatos-pwa-11';
+const CACHE = 'campeonatos-pwa-12';
 const assets = [
   './', 'index.html', 'inicio.html', 'registro.html', 'cuenta.html', 'crear-torneo.html',
   'pago.html', 'css/style.css', 'css/cup.css', 'css/matchday.css', 'js/matchday.js', 'js/private-bets.js', 'js/install.js', 'js/qrcode.js',
@@ -20,7 +20,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return;
+  if (url.pathname.endsWith('.apk') || request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return;
   const navigation = request.mode === 'navigate';
   const path = url.href.slice(self.registration.scope.length).split('?')[0] || './';
   if (!navigation && !assets.includes(path)) return;
