@@ -172,6 +172,15 @@
 }
 #cupDialog h2 {font-size:21px;margin:4px 42px 16px 0;letter-spacing:-.5px}
 #cupDialog p {color:#28483a;line-height:1.55}
+#installHelp ol {list-style:none;padding:0;margin:22px 0 0;counter-reset:step}
+#installHelp li {display:flex;gap:12px;align-items:flex-start;margin-top:18px;font:16px/1.45 system-ui;text-align:left}
+#installHelp li::before {
+  counter-increment:step;content:counter(step);flex:none;display:grid;place-items:center;
+  width:30px;height:30px;border-radius:50%;background:#dff6e9;color:#075b3c;font-weight:700;
+}
+#installHelp svg {vertical-align:middle;color:#096443}
+#installHelp small {display:block;color:#49665a;font-size:14px;margin-top:4px}
+#installHelp .install-now {width:100%;padding:14px;background:#096443;color:white;border:0;border-radius:12px;font:bold 16px system-ui}
 #qrPanel canvas {display:block;width:min(100%,32vh,300px);margin:auto}
 #qrPanel input {background:#f3f7f5;color:#254c3b;width:100%;border:1px solid #d8e6de;font-size:14px;padding:10px;border-radius:8px}
 #qrPanel [role=status]:not(:empty) {margin-top:12px;font-size:14px}

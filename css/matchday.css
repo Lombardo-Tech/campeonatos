@@ -57,6 +57,7 @@
     font-size:11px; min-height:38px; line-height:1.15; max-width:70px;
   }
   body[data-screen] #shareCup {max-width:54px}
+  body[data-screen] .hero-copy > .cup-tools #installApp {background:white;color:#065338;font-size:13px;min-height:44px;padding:6px 9px;max-width:none}
   body[data-screen] #featured {background:#003d2c88; border:1px solid #ffffff26; padding:15px 12px; box-shadow:none}
   body[data-screen] #featured .scoreboard-head {display:flex;justify-content:space-between;gap:8px;font-size:10px}
   body[data-screen] #featured .crest {width:58px;height:58px}

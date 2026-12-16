@@ -14,7 +14,7 @@
 
   picker.parentElement.insertAdjacentHTML('afterend', `
     <div class="cup-tools">
-      <button id="installApp">Instalar aplicación</button>
+      <button id="installApp" type="button">Instalar</button>
       <button id="shareCup">Compartir QR</button>
     </div>
     <dialog id="cupDialog" aria-labelledby="cupTitle">
@@ -42,7 +42,10 @@
   const canvas = panel.querySelector('canvas');
   const send = panel.querySelector('#sendCup');
   const download = panel.querySelector('a');
+  const embedded = /WhatsApp|Instagram|FBAN|FBAV|; wv\)/i.test(navigator.userAgent)
+    || (ios && !/Safari|CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent));
   let promptEvent;
+  let prompting = false;
   let image;
   function remember() {
     const id = picker.dataset.tournament;
@@ -57,31 +60,69 @@
   updateInstall();
   display.addEventListener('change', updateInstall);
   window.addEventListener('beforeinstallprompt', event => {
+    if (ios) return;
     event.preventDefault();
     promptEvent = event;
+    if (dialog.open && !help.hidden) {
+      help.innerHTML = '<button type="button" class="install-now">Instalar ahora</button>';
+      help.querySelector('button').onclick = () => {
+        dialog.close();
+        install.click();
+      };
+    }
   });
   window.addEventListener('appinstalled', () => {
     promptEvent = null;
     install.hidden = true;
-    dialog.close();
+    if (dialog.open && !help.hidden) dialog.close();
   });
+  function showInstallSteps() {
+    title.textContent = 'Instalar Campeonatos';
+    panel.hidden = true;
+    help.hidden = false;
+    if (embedded) {
+      help.innerHTML = '<p>Abre el menú de esta ventana y toca <b>Abrir en ' +
+        (ios ? 'Safari' : 'Chrome') + '</b>. Allí, toca <b>Instalar</b>.</p>';
+    } else if (ios) {
+      help.innerHTML = `
+        <ol>
+          <li><div>Toca <b>Compartir</b>
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 15V2m-4 4 4-4 4 4M7 10H4v12h16V10h-3"/>
+            </svg><small>Si no lo ves, abre el menú de Safari.</small></div></li>
+          <li><div>Elige <b>Añadir a pantalla de inicio</b>.</div></li>
+          <li><div>Toca <b>Añadir</b>.<small>Si aparece «Abrir como app web», déjalo activado.</small></div></li>
+        </ol>`;
+    } else {
+      help.innerHTML = '<ol><li><div>Abre el menú <b>⋮</b> del navegador.</div></li>' +
+        '<li><div>Toca <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.</div></li></ol>';
+    }
+    dialog.showModal();
+  }
   install.onclick = async () => {
+    if (prompting) return;
+    remember();
+    if (ios) {
+      const home = new URL('./', location.href);
+      const id = picker.dataset.tournament || new URLSearchParams(location.search).get('t');
+      if (id) home.searchParams.set('t', id);
+      history.replaceState(history.state, '', home);
+      window.dispatchEvent(new Event('hashchange'));
+      window.scrollTo(0, 0);
+    }
     if (promptEvent) {
+      prompting = true;
       const event = promptEvent;
       promptEvent = null;
       try {
         await event.prompt();
-        await event.userChoice;
+        const choice = await event.userChoice;
+        if (choice.outcome === 'accepted') install.hidden = true;
         return;
       } catch { /* Offer the browser menu if the prompt expired. */ }
+      finally { prompting = false; }
     }
-    title.textContent = 'Instalar Campeonatos';
-    panel.hidden = true;
-    help.hidden = false;
-    help.innerHTML = ios
-      ? '<p>Abre esta página en Safari y toca <b>Compartir</b>.</p><p>Elige <b>Añadir a pantalla de inicio</b>, activa <b>Abrir como app web</b> si aparece y toca <b>Añadir</b>.</p>'
-      : '<p>En Chrome o Edge, abre el menú <b>⋮</b> y elige <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.</p><p>Si abriste el enlace dentro de WhatsApp, ábrelo primero en el navegador.</p>';
-    dialog.showModal();
+    showInstallSteps();
   };
 
   document.querySelector('#shareCup').onclick = async () => {
