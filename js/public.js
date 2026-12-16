@@ -1,3 +1,4 @@
+import { buildRounds, drawBracket } from './bracket.js';
 import { downloadMatchActPDF } from './acta.js';
 import { isKnockoutStage, knockoutTies, stageDisplayName } from './knockout.js';
 import { db } from './firebase.js';
@@ -8,7 +9,25 @@ const state={tournaments:{},tid:new URLSearchParams(location.search).get('t')||'
 function normalizePublicUrl(){const params=new URLSearchParams(location.search);const tid=params.get('t');if(location.pathname.endsWith('/index.html')){const q=tid?`?t=${encodeURIComponent(tid)}`:'';history.replaceState({},'',`./${q}`);}}
 normalizePublicUrl();
 const $=s=>document.querySelector(s);
+let treeMode = !window.matchMedia('(max-width: 760px)').matches;
+let allRounds = false;
+$('#allRounds').onclick = () => {
+  allRounds = !allRounds;
+  renderMatches();
+};
+$('#treeMode').onclick = () => { treeMode = true; renderMatches(); };
+$('#listMode').onclick = () => { treeMode = false; renderMatches(); };
+$('#printTree').onclick = () => window.print();
+function expandTree(expand) {
+  $('#partidos').classList.toggle('expanded', expand);
+  $('#expandTree').textContent = expand ? 'Cerrar' : 'Ampliar';
+}
+$('#expandTree').onclick = () => expandTree(!$('#partidos').classList.contains('expanded'));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') expandTree(false);
+});
 $('#phaseSelector')?.addEventListener('change', event => {
+  treeMode = false;
   state.phaseId = event.target.value;
   state.manualPhaseTournamentId = state.tid;
   state.dateFilter = 'all';
@@ -111,13 +130,17 @@ function startLiveClock(){if(state.liveTimer)clearInterval(state.liveTimer);stat
 function renderFeatured(t){
   const games=Object.entries(state.matches).map(([id,m])=>({id,...m})).sort((a,b)=>String(a.dateValue||'9999').localeCompare(String(b.dateValue||'9999'))||String(a.time||'').localeCompare(String(b.time||'')));
   const live=games.find(m=>['en juego','descanso'].includes(String(m.status||'').toLowerCase()));
-  const next=live||games.find(m=>String(m.status||'').toLowerCase()!=='finalizado');
+  const today = new Date().toLocaleDateString('sv-SE', {timeZone: 'America/Guayaquil'});
+  const next = live || games.find(game => (!game.dateValue || game.dateValue >= today)
+    && String(game.status || 'programado').toLowerCase() === 'programado')
+    || games.findLast(game => game.status === 'finalizado');
+
   if(!next){$('#featured').innerHTML='<div class="empty">No hay partidos programados.</div>';return;}
   const st=String(next.status||'programado').toLowerCase();
   const dateText=next.dateValue?dateLabel(next.dateValue):String(next.roundLabel||'JORNADA POR DEFINIR').toUpperCase();
   const group=next.group?`<span class="featured-group">GRUPO ${esc(next.group)}</span>`:'';
   const minute=['en juego','descanso'].includes(st)?`<span class="live-minute" data-live-minute data-match-id="${esc(next.id)}">${liveMinuteLabel(next)}</span>`:'';
-  $('#featured').innerHTML=`<div class="scoreboard-head"><span>${liveStateLabel(next)}</span><b>${esc(dateText)}</b></div><div class="featured-match featured-clean" data-featured-match="${esc(next.id)}"><div class="team-side home-side"><b>${esc(teamName(next.local))}</b><small>LOCAL</small></div><div class="score-center"><span>${['en juego','descanso'].includes(st)?minute:esc(timeLabel(next.time))}</span><strong>${st==='en juego'||st==='finalizado'||st==='descanso'?`${Number(next.homeScore||0)} — ${Number(next.awayScore||0)}`:'VS'}</strong>${st==='en juego'||st==='descanso'?'<i>VS</i>':''}</div><div class="team-side visitor-side"><b>${esc(teamName(next.visitor))}</b><small>VISITANTE</small></div></div>${group}`;
+  $('#featured').innerHTML=`<div class="scoreboard-head"><span>${esc(next.roundLabel || next.phase || '')} · ${liveStateLabel(next)}</span><b>${esc(dateText)}</b></div><div class="featured-match featured-clean" data-featured-match="${esc(next.id)}"><div class="team-side home-side">${teamLogo(next.local,"crest")}<b>${esc(teamName(next.local))}</b><small>LOCAL</small></div><div class="score-center"><span>${['en juego','descanso'].includes(st)?minute:esc(timeLabel(next.time))}</span><strong>${st==='en juego'||st==='finalizado'||st==='descanso'?`${Number(next.homeScore||0)} — ${Number(next.awayScore||0)}`:'VS'}</strong>${st==='en juego'||st==='descanso'?'<i>VS</i>':''}</div><div class="team-side visitor-side">${teamLogo(next.visitor,"crest")}<b>${esc(teamName(next.visitor))}</b><small>VISITANTE</small></div></div>${group}`;
 }
 function detectNewEvents(next){
   const candidates=[];
@@ -291,7 +314,28 @@ function renderKnockout(stage, rows){
 
 function renderMatches(){
   const stage = selectedPublicStage();
-  const rows=Object.entries(state.matches).map(([id,m])=>({id,...m})).filter(match => matchIsInStage(match, stage))
+  const all = Object.entries(state.matches).map(([id,m]) => ({id,...m}));
+  const rounds = buildRounds(state.tournaments[state.tid]?.format?.stages || [], all, matchIsInStage);
+  const showTree = treeMode && rounds.length > 0;
+  const grid = $('#matchesGrid');
+  $('.views').hidden = !rounds.length;
+  $('#treeMode').setAttribute('aria-pressed', showTree);
+  $('#listMode').setAttribute('aria-pressed', !showTree);
+  $('#partidos h2').textContent = showTree ? 'Cuadro final' : 'Partidos';
+  grid.classList.toggle('tree', showTree);
+  $('#allRounds').hidden = true;
+  $('.phase-select-wrap').hidden = showTree;
+  if (showTree) {
+    grid.classList.remove('knockout-ties');
+    $('#dateFilters').hidden = true;
+    $('#allRounds').hidden = rounds.length <= 3;
+    $('#allRounds').textContent = allRounds ? 'Desde cuartos' : 'Todas las rondas';
+    drawBracket(grid, allRounds ? rounds : rounds.slice(-3), teamName, teamLogo);
+    if (state.selectedMatchId && state.matches[state.selectedMatchId]) refreshOpenMatchDetail();
+    bindMatchInteractions();
+    return;
+  }
+  const rows=all.filter(match => matchIsInStage(match, stage))
     .sort((a,b)=>{
     // En TODAS las fechas se muestran de la jornada más reciente a la más antigua.
     // Ej.: Fecha 3 → Fecha 2 → Fecha 1. Dentro de cada fecha se conserva el orden cronológico.

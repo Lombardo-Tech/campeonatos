@@ -1,0 +1,17 @@
+{
+  "name": "campeonatos",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node prepare.mjs",
+    "sync": "npm run build && cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/ios": "7.6.11"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11"
+  }
+}

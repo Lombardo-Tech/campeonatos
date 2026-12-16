@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Campeonatos</string>
+    <string name="title_activity_main">Campeonatos</string>
+    <string name="package_name">com.lombardotech.campeonatos</string>
+    <string name="custom_url_scheme">com.lombardotech.campeonatos</string>
+</resources>

@@ -1,0 +1,129 @@
+.public-page {
+  background: #f3f6f4;
+  color: #163629;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  --accent: #b5ef58;
+}
+.public-page .topbar {
+  background: #095239;
+  color: white;
+  padding-top: max(14px, env(safe-area-inset-top));
+  border: none;
+}
+.public-page .brand b {font-size: 21px; letter-spacing: -.6px}
+.public-page .brand small, .public-page nav a {color: #ecfff4}
+.public-page .brand-mark {background: #b5ef58}
+.public-page .hero {
+  padding: 24px 0;
+  display: grid;
+  grid-template-columns: 1fr 1.55fr;
+  gap: 28px;
+  align-items: center;
+}
+.public-page .selector-wrap {margin: 0; width: 100%}
+.public-page .selector-wrap label, .public-page .kicker {color: #197249}
+.public-page #tournamentPickerButton, .public-page #phaseSelector {
+  background: white; color: #163629; border: 1px solid #ccdcd3;
+}
+#tournamentPickerButton .picker-current-text :is(b,small) {color: #183d30}
+.public-page #featured {
+  background: repeating-linear-gradient(110deg,#104b37 0 52px,#114f3a 52px 104px);
+  border: 0; border-radius: 18px; padding: 20px; color: white; min-height: 0;
+}
+#featured .scoreboard-head span {color: #cbfa81; text-transform: uppercase}
+#featured .featured-match {margin: 14px 0 0}
+#featured .team-side {display: grid; justify-items: center; gap: 6px}
+#featured .team-side b {font-size: clamp(13px,1.4vw,20px); overflow-wrap:anywhere}
+#featured .team-side small {display:none}
+#featured .score-center strong {font-size: 30px; color: white}
+.crest {width:26px; height:26px; display:grid; place-items:center}
+.crest img {width:100%; height:100%; object-fit:contain; min-height:0}
+#featured .crest {width:54px;height:54px}
+.public-page main > .section {padding-block: 24px; scroll-margin-top: 90px}
+.public-page .section-heading {margin-bottom: 14px; flex-wrap:wrap; gap:10px}
+.public-page .section-heading h2 {font-size: clamp(24px,3vw,34px); color:#143a2c; letter-spacing:-1px}
+.public-page #partidos {padding-top: 4px}
+.views:not([hidden]) {display:flex; gap:6px; margin-bottom:16px}
+.views button, .tree button {font:inherit; cursor:pointer; color:inherit; background:white; border:none; padding:0}
+.views button {font-size:13px; font-weight:600; border:1px solid #d4dfd9; padding:9px 14px; border-radius:9px}
+.views [aria-pressed=true], .views button:hover {background:#116a46; color:white}
+#expandTree {margin-left:auto}
+#matchesGrid.tree {
+  display:flex; gap:36px; overflow:auto; padding:0 20px 10px; border:1px solid #dde6e1;
+  border-radius:18px; background:#fafcfb; color:#15372b; scroll-snap-type:x proximity;
+}
+.round {flex:1 0 224px; scroll-snap-align:center}
+.round h3 {font-size:15px; text-align:center; margin:16px 0 0; color:#456457}
+.round:last-child h3 {color:#087349}
+.round > div {height:var(--tree-height); display:flex; flex-direction:column; justify-content:space-around}
+.fixture {position:relative}
+.tree .pair {
+  display:block; width:100%; border:1px solid #d2e0d8; border-radius:12px;
+  overflow:hidden; box-shadow:0 3px 8px #173f2910;
+}
+.round:last-child .pair, .tree .pair:hover {border-color:#259465; box-shadow:0 3px 12px #116a4620}
+.club {display:flex; gap:8px; align-items:center; padding-left:10px; font-size:13px; text-align:left}
+.club + .club {border-top:1px solid #edf2ef}
+.club b {flex:1; overflow-wrap:anywhere}
+.club strong {padding:12px 0; font-size:15px; text-align:center; width:38px; background:#f1f5f3}
+.club.won strong {color:white; background:#128153}
+.club small {white-space:nowrap; color:#387358}
+.kickoff {position:absolute; top:100%; width:100%; text-align:center; font-size:11px; color:#50685c}
+.kickoff button {background:transparent; padding:4px}
+.branch {position:absolute; left:100%; top:50%; width:18px; border-top:1px solid #8fb9a2; border-right:1px solid #8fb9a2}
+.branch::after {content:""; position:absolute; bottom:0; left:100%; width:18px; border-top:1px solid #8fb9a2}
+.branch.up {transform:scaleY(-1); transform-origin:top}
+#partidos.expanded {position:fixed; inset:0; z-index:500; background:#f3f6f4; width:100%; padding:24px; overflow:auto}
+.public-page :is(.match-card,.tie-card,.stat-card,.list-card,.public-pro-card,.public-request-card,.knockout-card,.public-match-modal,.tournament-picker-menu,footer,.betting-card) {color:#f4f7fb}
+.public-page .standings-card, .public-page .standings-card :is(td,th,.card-title,.team-click,.table-team,b) {background:white; color:#193b2e; border-color:#dce7e0}
+.public-page .standings-card td:last-child, .public-page .standings-card td:last-child strong {background:#e0f7de; color:#11633d}
+.public-page .standings-card td.negative {color:#ad3440}
+.public-page .standings-card tr:hover td {background:#eaf7ef}
+@media(max-width:760px) {
+  .public-page .hero {grid-template-columns:1fr; gap:12px; padding:14px 0}
+  .public-page .selector-wrap label,.public-page .brand small {display:none}
+  .public-page #featured {padding:14px}
+  .public-page .topbar {gap:8px}
+  .public-page .section-heading h2 {font-size:23px}
+  .views button {padding:9px 10px}
+  #matchesGrid.tree {padding-inline:12px}
+  .round {flex-basis: min(76vw,290px)}
+  .public-page .standings-card table {min-width:0; font-size:11px}
+  .public-page .standings-card :is(td,th) {padding:8px 2px}
+  .public-page #phaseSelector {max-width:42vw}
+}
+@media print {
+  @page {size:landscape; margin:8mm}
+  .public-page :is(.topbar,footer,main > section:not(#partidos),.views,.phase-select-wrap) {display:none!important}
+  #partidos,#partidos.expanded {position:static; width:100%; padding:0; overflow:visible}
+  #matchesGrid.tree {overflow:visible; print-color-adjust:exact}
+  .round {min-width:0; flex-basis:0}
+}
+
+.public-page [hidden] {display:none!important}
+.views {flex-wrap:wrap}
+.mobile-app .topbar {position:static}
+.mobile-app .app-tabs {
+  display:flex; position:sticky; top:0; z-index:40; background:white;
+  box-shadow:0 2px 5px #122f2310; overflow:auto;
+}
+.app-tabs button {
+  flex:1; min-height:46px; padding:0 7px; font:600 12px system-ui;
+  background:white; color:#496255; border:0; border-bottom:3px solid transparent;
+}
+.app-tabs button[aria-pressed=true] {color:#086543; border-color:#1d9656}
+.mobile-app #printTree {display:none}
+.mobile-app {padding-bottom:env(safe-area-inset-bottom)}
+.offline {text-align:center; background:#fff2c6; padding:10px}
+.public-page .tie-card, .public-page .tie-card .tie-leg, .public-page .tie-card footer {
+  background:white; color:#163629; border-color:#c8dbd1;
+}
+.public-page .tie-card :is(header, .tie-team b, .tie-leg strong, .tie-leg span, footer strong) {color:#195e43}
+.public-page .tie-card .tie-winner {background:#def7e4}
+@media print {
+  #matchesGrid.tree .round > div {height:660px}
+  #matchesGrid.tree .branch {height:calc(var(--distance) * 660px)!important}
+  #matchesGrid.tree .club strong {padding:5px 0}
+  #matchesGrid.tree .club {font-size:10px}
+  #matchesGrid.tree .kickoff {font-size:9px}
+}
