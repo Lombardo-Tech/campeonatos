@@ -1,7 +1,8 @@
-import { mobileDevice, setupScreens, canPropose, recentBets, rememberBet } from './matchday.js';
+import { mobileDevice, setupScreens, canPropose } from './matchday.js';
 import { buildRounds, drawBracket } from './bracket.js';
 import { downloadMatchActPDF } from './acta.js';
 import { isKnockoutStage, knockoutTies, stageDisplayName } from './knockout.js';
+import { betAccount, watchHistory } from './private-bets.js';
 import { db } from './firebase.js';
 import { ref, onValue, set } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js';
 import { esc, timeLabel, dateLabel, normalize } from './common.js';
@@ -56,9 +57,8 @@ function publicTournaments(){return Object.entries(state.tournaments).filter(([,
 onValue(ref(db,'tournaments'),snap=>{state.tournaments=snap.val()||{};renderCatalog();loadSelected();});
 function loadSelected(){
   if (!publicTournaments().length) {
-    stopInvitations.forEach(stop => stop());
-    stopInvitations = [];
-    historyKey = '';
+    betHistory?.stop();
+    betHistory = null;
     $('#recentBets').replaceChildren();
     $('#betWhatsapp').hidden = true;
   }
@@ -226,46 +226,33 @@ function bettingMatches(){
   });
 }
 
-let historyKey = '';
-let stopInvitations = [];
+let betUser = null;
+let betHistory = null;
+let historyTournament;
+const betForm = $('#publicBetForm');
+betAccount($('#betAccount'), user => {
+  betHistory?.stop();
+  betHistory = null;
+  betUser = user;
+  betForm.hidden = !user;
+  betForm.reset();
+  $('#publicBetMsg').textContent = '';
+  $('#betWhatsapp').replaceChildren();
+  $('#betWhatsapp').hidden = true;
+  if (user && state.tid) renderBetting();
+});
 function renderInvitations() {
-  const tid = state.tid;
-  const history = recentBets(tid);
-  const key = JSON.stringify([tid, history]);
-  if (historyKey === key) return;
-  historyKey = key;
-  stopInvitations.forEach(stop => stop());
-  const list = $('#recentBets');
-  list.innerHTML = history.length ? '<h3>Mis invitaciones en este dispositivo</h3>' : '';
-  stopInvitations = history.map(item => {
-    const link = document.createElement('a');
-    link.href = 'apuesta.html?t=' + encodeURIComponent(tid) + '&id=' + encodeURIComponent(item.id);
-    const label = document.createElement('span');
-    label.textContent = item.home + ' vs ' + item.away + ' · ' +
-      (item.received ? 'De ' : 'Para ') + item.opponent;
-    const badge = document.createElement('strong');
-    badge.setAttribute('aria-live', 'polite');
-    badge.textContent = 'Consultando…';
-    link.append(label, badge);
-    list.append(link);
-    const statuses = {pendiente:'Pendiente', aceptada:'Aceptada', rechazada:'Rechazada'};
-    return onValue(ref(db, 'apuestas/' + tid + '/' + item.id), snapshot => {
-      if (historyKey !== key) return;
-      const status = snapshot.val()?.status;
-      badge.textContent = statuses[status] || 'No disponible';
-      badge.dataset.status = status || 'unknown';
-      const share = $('#betWhatsapp');
-      if (share.dataset.id === item.id && status !== 'pendiente') {
-        share.hidden = true;
-        $('#publicBetMsg').textContent = 'Invitación · ' + badge.textContent;
-      }
-    }, () => { badge.textContent = 'Sin acceso'; });
+  if (!betUser || !state.tid) return;
+  if (betHistory && historyTournament === state.tid) return betHistory.render();
+  betHistory?.stop();
+  historyTournament = state.tid;
+  betHistory = watchHistory(state.tid, betUser, id => state.matches[id], (id, result) => {
+    if ($('#betWhatsapp').dataset.id === id) {
+      $('#betWhatsapp').hidden = true;
+      $('#publicBetMsg').textContent = 'Invitación · ' + result;
+    }
   });
 }
-window.addEventListener('storage', event => {
-  if (event.key === 'bets:' + state.tid) renderInvitations();
-});
-window.addEventListener('pageshow', () => { if (state.tid) renderInvitations(); });
 
 function renderBetting(){
   const matchSelect=$('#betMatch'), teamSelect=$('#betTeam');
@@ -314,7 +301,12 @@ async function submitPublicBet(e){
   e.preventDefault();
   const form=e.currentTarget,msg=$('#publicBetMsg'),match=state.matches?.[$('#betMatch')?.value],teamId=$('#betTeam')?.value;
   const amount=Number($('#betAmount')?.value);
-  const bettor=($('#betName')?.value||'').trim(), opponent=($('#betOpponent')?.value||'').trim(), phone=($('#betPhone')?.value||'').trim();
+  const bettor=($('#betName')?.value||'').trim(), opponent=($('#betOpponent')?.value||'').trim();
+  const guestEmail = $('#guestEmail').value.trim().toLowerCase();
+  if (!betUser || guestEmail === betUser.email.toLowerCase()) {
+    msg.textContent = 'Usa el correo verificado de otra persona.';
+    return;
+  }
   if(!match||!teamId){if(msg)msg.textContent='Selecciona un partido y el equipo al que le vas.';return;}
   if(!canPropose(match)){if(msg)msg.textContent='Las apuestas para este partido están cerradas.';renderBetting();return;}
   if(!Number.isFinite(amount)||amount<=0){if(msg)msg.textContent='Ingresa un monto válido mayor a $0.';return;}
@@ -326,19 +318,19 @@ async function submitPublicBet(e){
   if (!navigator.onLine) { msg.textContent = 'Conéctate para enviar la invitación.'; return; }
   const token=(globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`).replace(/[^a-zA-Z0-9-]/g,'');
   const id=`apuesta-${token}`;
-  const data={id,token,includePenalties:true,tournamentId:state.tid,matchId:$('#betMatch').value,localId:match.local,visitorId:match.visitor,localName:teamName(match.local),visitorName:teamName(match.visitor),teamId,teamName:teamName(teamId),amount:Number(amount.toFixed(2)),bettor:bettor||'Sin nombre',opponent,phone,status:'pendiente',source:'public',createdAt:new Date().toISOString()};
+  const data={id,creatorUid:betUser.uid,guestKey:"email:"+guestEmail,includePenalties:true,tournamentId:state.tid,matchId:$('#betMatch').value,localId:match.local,visitorId:match.visitor,localName:teamName(match.local),visitorName:teamName(match.visitor),teamId,teamName:teamName(teamId),amount:Number(amount.toFixed(2)),bettor:bettor||'Sin nombre',opponent,status:'pendiente',createdAt:Date.now()};
   if(form.dataset.saving) return;
   form.dataset.saving = 'true';
   const btn=form.querySelector('button[type="submit"]');
   btn.disabled=true;
   btn.textContent='Guardando...';
   try{
-    await set(ref(db,`apuestas/${state.tid}/${id}`),data);
-    rememberBet(data);
+    await set(ref(db,`apuestasPrivadas/${state.tid}/${id}`),data);
+    if (betUser?.uid !== data.creatorUid) return;
     if(data.tournamentId !== state.tid) return;
-    const who=bettor||'Yo';
+
     const betUrl=new URL(`apuesta.html?t=${encodeURIComponent(state.tid)}&id=${encodeURIComponent(id)}`, location.href).href;
-    const text=`Hola ${opponent}, te propongo esta apuesta de $${data.amount.toFixed(2)} para el partido ${teamName(match.local)} vs ${teamName(match.visitor)}.\n\n${who} le va a ${data.teamName}.\n\nRevisa y acepta aquí: ${betUrl}`;
+    const text = 'Tienes una invitación privada en Campeonatos. Entra con tu correo verificado: ' + betUrl;
     const wa=`https://wa.me/?text=${encodeURIComponent(text)}`;
     form.reset(); $('#betTeam').innerHTML='<option value="">Primero selecciona un partido</option>';$('#betTeam').disabled=true;updateBetSummary();
     if(msg)msg.textContent='✅ Apuesta registrada correctamente.';

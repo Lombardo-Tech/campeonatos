@@ -47,19 +47,3 @@ export function canPropose(match) {
   const kickoff = Date.parse(match.dateValue + 'T' + (match.time || '23:59') + '-05:00');
   return Date.now() < kickoff;
 }
-
-export function recentBets(tid) {
-  try {
-    const items = JSON.parse(localStorage.getItem('bets:' + tid) || '[]');
-    return items.filter(item => /^apuesta-[a-z0-9-]+$/i.test(item?.id)).slice(0, 20);
-  } catch { return []; }
-}
-
-export function rememberBet(bet, received = false) {
-  const recent = recentBets(bet.tournamentId).filter(item => item.id !== bet.id);
-  recent.unshift({id:bet.id, home:bet.localName, away:bet.visitorName,
-    opponent:received ? bet.bettor : bet.opponent, received});
-  try { localStorage.setItem('bets:' + bet.tournamentId, JSON.stringify(recent.slice(0,20))); }
-  catch { /* The invitation remains available from the shared link. */ }
-}
-

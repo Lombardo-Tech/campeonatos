@@ -1,93 +1,96 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Apuesta entre amigos</title><meta name="theme-color" content="#07111f"><link rel="icon" href="img/favicon-32.png"><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/cup.css"><link rel="stylesheet" href="css/matchday.css"></head><body class="public-page"><header class="topbar"><a class="brand" href="./"><span class="brand-mark">⚽</span><span><b>Campeonatos</b><small>Apuesta entre amigos</small></span></a></header><main><section class="container section bet-accept-page"><div id="betPage" class="bet-accept-card"><div class="empty">Cargando apuesta...</div></div></section></main><script type="module">
-import { canPropose, recentBets, rememberBet } from './js/matchday.js';
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Apuesta entre amigos</title><meta name="theme-color" content="#07111f"><link rel="icon" href="img/favicon-32.png"><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/cup.css"><link rel="stylesheet" href="css/matchday.css"></head><body class="public-page"><header class="topbar"><a class="brand" href="./"><span class="brand-mark">⚽</span><span><b>Campeonatos</b><small>Apuesta entre amigos</small></span></a></header><main><section class="container section bet-accept-page"><div id="betAccount"></div><div id="betPage" hidden class="bet-accept-card"><div class="empty">Cargando apuesta...</div></div></section></main><script type="module">
+import { betAccount, isParticipant, outcome } from './js/private-bets.js';
+import { canPropose } from './js/matchday.js';
+import { esc } from './js/common.js';
 import { db } from './js/firebase.js';
 import { ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js';
-const box=document.querySelector('#betPage');
-const params=new URLSearchParams(location.search); const tid=params.get('t'); const id=params.get('id');
-const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-if(!tid||!id){box.innerHTML='<div class="empty">Enlace de apuesta inválido.</div>';} else {
- document.querySelector('.brand').href = './?t=' + encodeURIComponent(tid) + '#apuestas';
- let stopMatch;
- let expiry;
- onValue(ref(db,`apuestas/${tid}/${id}`),snap=>{
+
+const box = document.querySelector('#betPage');
+const params = new URLSearchParams(location.search);
+const tid = params.get('t');
+const id = params.get('id');
+const denied = 'Invitación no disponible para esta cuenta.';
+let stopBet, stopMatch, timer;
+function clearMatch() {
   stopMatch?.();
-  clearInterval(expiry);
-  const b=snap.val();
-  if(!b){box.innerHTML='<div class="empty">No encontramos esta apuesta o el enlace ya no es válido.</div>';return;}
-  const status=String(b.status||'pendiente').toLowerCase();
-  const statusLabel=status==='aceptada'?'ACEPTADA':status==='rechazada'?'RECHAZADA':'PENDIENTE';
-  const creator = recentBets(tid).some(item => item.id === id && !item.received);
-  const render=(localName,visitorName,matchData=null)=>{
-    const home=localName||b.localName||b.localId||'Equipo local';
-    const away=visitorName||b.visitorName||b.visitorId||'Equipo visitante';
-    const title=`${home} VS ${away}`;
-    const expired = status === 'pendiente' && (!canPropose(matchData)
-      || matchData.local !== b.localId || matchData.visitor !== b.visitorId);
-    const locked = status !== 'pendiente' || expired || creator;
-    const other = b.teamId === b.localId ? away : home;
-    let outcome = expired ? '<p>Invitación cerrada. El partido ya no está disponible.</p>'
-      : '<p>Esperando la respuesta de tu rival.</p>';
-    if(status==='aceptada'){
-      const ms=String(matchData?.status||'').toLowerCase();
-      if(ms==='finalizado'){
-        const hs=Number(matchData?.homeScore||0), as=Number(matchData?.awayScore||0);
-        const penalty = b.includePenalties && hs === as && matchData.penaltyHome != null && matchData.penaltyAway != null
-          && Number(matchData.penaltyHome) !== Number(matchData.penaltyAway);
-        if(hs===as && !penalty){ outcome='<div class="bet-accept-result draw"><strong>🤝 Nadie es el ganador</strong><small>El partido terminó empatado.</small></div>'; }
-        else {
-          const homeWon = penalty ? Number(matchData.penaltyHome) > Number(matchData.penaltyAway) : hs > as;
-          const winner=homeWon?(matchData?.local):(matchData?.visitor);
-          const bettorWon=String(b.teamId||'')===String(winner||'');
-          const winnerName=bettorWon?(b.bettor||'El apostador'):(b.opponent||'El oponente');
-          outcome=`<div class="bet-accept-result ${bettorWon?'won':'lost'}"><strong>🏆 ${esc(winnerName)} ganó la apuesta</strong><small>Resultado: ${hs} - ${as}${penalty ? ' · Penales ' + Number(matchData.penaltyHome) + '–' + Number(matchData.penaltyAway) : ''}</small></div>`;
-        }
-      } else { outcome='<div class="bet-accept-result"><strong>⏳ Apuesta aceptada</strong><small>El resultado aparecerá aquí cuando termine el partido.</small></div>'; }
-    } else if(status==='rechazada'){ outcome=`<div class="bet-accept-result rejected"><strong>❌ Esta apuesta fue rechazada.</strong>${b.respondedAt?`<small>Respondida el ${new Date(b.respondedAt).toLocaleString('es-EC')}</small>`:''}</div>`; }
-    box.innerHTML=`<div class="bet-accept-head"><span class="kicker">APUESTA ENTRE AMIGOS</span><h1>${esc(title)}</h1><span class="phase-badge">${expired ? 'CERRADA' : statusLabel}</span></div><div class="bet-accept-body"><div class="bet-accept-amount"><span aria-hidden="true">💰</span><div><small>MONTO</small><strong>$${Number(b.amount||0).toFixed(2)}</strong></div></div><div class="bet-accept-row"><span>👤</span><div><small>Propone</small><b>${esc(b.bettor||'Sin nombre')} le va a ${esc(b.teamName||b.teamId||'')}</b></div></div><div class="bet-accept-row"><span>🤝</span><div><small>La apuesta es con</small><b>${esc(b.opponent||'')} · ${esc(other)}</b></div></div>${locked?outcome:`<p class="bet-accept-question">¿Aceptas apostar por ${esc(other)}? ${b.includePenalties ? 'Cuentan los penales. ' : ''}Si hay empate, nadie gana.</p><div class="bet-accept-actions"><button id="accept" class="btn primary">✅ Aceptar apuesta</button><button id="reject" class="btn danger">❌ Rechazar</button></div><p id="betActionMsg" class="public-request-msg"></p>`}</div>`;
-    if(!locked){
-      const act = async next => {
-        if (!canPropose(matchData)) { render(home, away, matchData); return; }
-        const buttons = document.querySelectorAll('.bet-accept-actions button');
-        const message = document.querySelector('#betActionMsg');
-        if (!navigator.onLine) { message.textContent = 'Conéctate para responder.'; return; }
-        buttons.forEach(button => button.disabled = true);
-        message.textContent = 'Confirmando respuesta…';
-        try {
-          const result = await runTransaction(ref(db, 'apuestas/' + tid + '/' + id), current => {
-            if (current?.status !== 'pendiente' || !canPropose(matchData)) return;
-            return {...current, status:next, respondedAt:new Date().toISOString()};
-          }, {applyLocally:false});
-          if (result.committed) {
-            rememberBet({...b, id, tournamentId:tid}, true);
-          } else {
-            message.textContent = 'La invitación ya no está disponible.';
-          }
-        } catch {
-          message.textContent = 'No se pudo confirmar la respuesta. Intenta nuevamente.';
-          buttons.forEach(button => button.disabled = false);
-        }
-      };
-      document.querySelector('#accept')?.addEventListener('click',()=>act('aceptada')); document.querySelector('#reject')?.addEventListener('click',()=>act('rechazada'));
-    }
-  };
-  if (!b.matchId) {
-    render(b.localName,b.visitorName,null);
+  clearInterval(timer);
+}
+document.querySelector('.brand').href = './?t=' + encodeURIComponent(tid || '') + '#apuestas';
+betAccount(document.querySelector('#betAccount'), user => {
+  stopBet?.();
+  clearMatch();
+  box.textContent = '';
+  box.hidden = !user;
+  if (!user) return;
+  if (!tid || /[.#$\[\]\/]/.test(tid) || !/^apuesta-[a-z0-9-]+$/i.test(id)) {
+    box.textContent = denied;
     return;
   }
-  stopMatch = onValue(ref(db, 'partidos/' + tid + '/' + b.matchId), snapshot => {
-    const match = snapshot.val();
-    clearInterval(expiry);
-    const refresh = () => render(b.localName,b.visitorName,match);
-    refresh();
-    if (status === 'pendiente' && canPropose(match)) {
-      expiry = setInterval(() => {
-        if (!canPropose(match)) {
-          clearInterval(expiry);
-          refresh();
-        }
-      }, 15000);
+  const path = ref(db, 'apuestasPrivadas/' + tid + '/' + id);
+  box.textContent = 'Consultando invitación…';
+  stopBet = onValue(path, snapshot => {
+    clearMatch();
+    const bet = snapshot.val();
+    if (!isParticipant(bet, user)) {
+      box.textContent = denied;
+      return;
     }
-  });
- }, () => { box.textContent = 'No se pudo consultar la invitación.'; });
-}
+    const creator = bet.creatorUid === user.uid;
+    stopMatch = onValue(ref(db, 'partidos/' + tid + '/' + bet.matchId), game => {
+      const match = game.val();
+      clearInterval(timer);
+      function render() {
+        const result = outcome(bet, match, user);
+        const other = bet.teamId === bet.localId ? bet.visitorName : bet.localName;
+        const pending = result === 'Pendiente';
+        const score = match?.status === 'finalizado'
+          ? Number(match.homeScore || 0) + ' – ' + Number(match.awayScore || 0) +
+            (match.penaltyHome != null && match.penaltyAway != null
+              ? ' · Penales ' + Number(match.penaltyHome) + ' – ' + Number(match.penaltyAway) : '') : '';
+        box.innerHTML = `
+          <div class="bet-accept-head"><span class="kicker">APUESTA PRIVADA</span>
+            <h1>${esc(bet.localName)} vs ${esc(bet.visitorName)}</h1>
+            <strong class="personal-result" aria-live="polite">${result}</strong>
+            <div>${score}</div>
+          </div>
+          <div class="bet-accept-body">
+            <div class="bet-accept-amount">Monto acordado <strong>$${Number(bet.amount).toFixed(2)}</strong></div>
+            <p>Tu equipo · <b>${esc(creator ? bet.teamName : other)}</b></p>
+            <p>${esc(creator ? bet.opponent : bet.bettor)} · <b>${esc(creator ? other : bet.teamName)}</b></p>
+            ${pending && !creator ? `<p>Cuentan los penales. Si persiste el empate, nadie gana.</p>
+              <div class="bet-accept-actions"><button id="accept" class="btn">Aceptar apuesta</button>
+              <button id="reject" class="btn danger">Rechazar</button></div>` : ''}
+            <p role="status"></p><a href="./?t=${encodeURIComponent(tid)}#apuestas">Mis invitaciones</a>
+          </div>`;
+        if (!pending || creator) return;
+        async function respond(status) {
+          if (!canPropose(match)) return render();
+          const message = box.querySelector('[role=status]');
+          if (!navigator.onLine) { message.textContent = 'Conéctate para responder.'; return; }
+          const buttons = box.querySelectorAll('button');
+          buttons.forEach(button => button.disabled = true);
+          message.textContent = 'Confirmando respuesta…';
+          try {
+            const reply = await runTransaction(path, current => {
+              if (current?.status !== 'pendiente' || !isParticipant(current, user) || !canPropose(match)) return;
+              return {...current, status, guestKey:'uid:' + user.uid, respondedAt:Date.now()};
+            }, {applyLocally:false});
+            if (!reply.committed) message.textContent = 'La invitación ya no está disponible.';
+          } catch {
+            message.textContent = 'No se pudo confirmar. Intenta nuevamente.';
+            buttons.forEach(button => button.disabled = false);
+          }
+        }
+        box.querySelector('#accept').onclick = () => respond('aceptada');
+        box.querySelector('#reject').onclick = () => respond('rechazada');
+      }
+      render();
+      if (bet.status === 'pendiente' && canPropose(match)) {
+        timer = setInterval(() => {
+          if (!canPropose(match)) { clearInterval(timer); render(); }
+        }, 15000);
+      }
+    }, () => { box.textContent = denied; });
+  }, () => { clearMatch(); box.textContent = denied; });
+});
 </script></body></html>
