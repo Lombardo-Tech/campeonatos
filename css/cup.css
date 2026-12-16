@@ -74,7 +74,7 @@
 .branch::after {content:""; position:absolute; bottom:0; left:100%; width:18px; border-top:1px solid #8fb9a2}
 .branch.up {transform:scaleY(-1); transform-origin:top}
 #partidos.expanded {position:fixed; inset:0; z-index:500; background:#f3f6f4; width:100%; padding:24px; overflow:auto}
-.public-page :is(.match-card,.tie-card,.stat-card,.list-card,.public-pro-card,.public-request-card,.knockout-card,.public-match-modal,.tournament-picker-menu,footer,.betting-card) {color:#f4f7fb}
+.public-page :is(.match-card,.tie-card,.public-match-modal,.tournament-picker-menu,.betting-card) {color:#f4f7fb}
 .public-page .standings-card, .public-page .standings-card :is(td,th,.card-title,.team-click,.table-team,b) {background:white; color:#193b2e; border-color:#dce7e0}
 .public-page .standings-card td:last-child, .public-page .standings-card td:last-child strong {background:#e0f7de; color:#11633d}
 .public-page .standings-card td.negative {color:#ad3440}
@@ -184,3 +184,57 @@
 #qrPanel canvas {display:block;width:min(100%,32vh,300px);margin:auto}
 #qrPanel input {background:#f3f7f5;color:#254c3b;width:100%;border:1px solid #d8e6de;font-size:14px;padding:10px;border-radius:8px}
 #qrPanel [role=status]:not(:empty) {margin-top:12px;font-size:14px}
+
+/* Public tournament sections share the standings palette on every screen. */
+.public-page :is(#estadisticas, #solicitar, #ecosistema, #formatInfo) {
+  --panel: #fff;
+  --text: #143a2c;
+  --line: #d9e5de;
+  --muted: #4c685b;
+  --accent: #087449;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.public-page :is(.stat-card, .list-card, .public-pro-card, .public-request-card, #formatInfo) {
+  background: #fff;
+  color: #143a2c;
+  border: 1px solid #d9e5de;
+  border-radius: 18px;
+}
+#estadisticas .stat-card b, #estadisticas .leader-row strong {color:#08683f}
+#estadisticas .card-title {background:#edf8f1; color:#14563c; align-items:center; border-radius:17px 17px 0 0}
+#estadisticas .leader-row {border-color:var(--line)}
+#estadisticas .leader-row:last-child {border-bottom:0}
+#estadisticas .leader-rank {
+  display:grid; place-items:center; width:25px; height:25px;
+  background:#e1f5e9; color:#08683f; border-radius:50%; font-weight:700
+}
+#estadisticas :is(.empty,.card-title span,.leader-person small,.stat-card small),
+#ecosistema :is(.empty-mini,small,p), #formatInfo :is(p,.format-step span),
+#solicitar :is(p,small,.section-subtitle,.optional-label) {color:var(--muted)}
+#ecosistema :is(.public-news,.public-row,.sponsor-chip), #formatInfo .format-step,
+#solicitar :is(input,textarea) {
+  background:#f4f8f6; color:#173c2b; border:1px solid var(--line); border-radius:12px; min-width:0
+}
+#ecosistema :is(.public-news,.public-row,.sponsor-chip) b {font-size:14px}
+#ecosistema :is(.public-news p,small,.empty-mini,.public-row a), #solicitar .public-request-copy small {font-size:13px;line-height:1.5}
+#ecosistema .public-row a, #formatInfo .kicker {color:#087449}
+#solicitar .public-request-icon {background:#e1f5e9;border-color:#cae9d7}
+#solicitar label {color:#254635;min-width:0}
+#solicitar :is(input,textarea) {font-size:16px; padding:12px; width:100%;color-scheme:light}
+#solicitar :is(input,textarea)::placeholder {color:#5c7368;opacity:1}
+#solicitar :is(input,textarea):focus {outline:2px solid #087449;outline-offset:1px;box-shadow:none}
+#solicitar .btn {background:#087449;color:white;border:0;min-height:46px}
+#solicitar .btn:hover {background:#095239}
+.public-page > footer {background:#fff;color:#426252;border-color:#d9e5de}
+.public-page > footer a {color:#087449}
+@media (max-width:600px) {
+  #solicitar .public-request-card, #formatInfo {padding:16px}
+  #solicitar .public-request-form {grid-template-columns:minmax(0,1fr)}
+  #solicitar .public-request-form > * {grid-column:1;min-width:0}
+  #solicitar .btn {width:100%}
+  #estadisticas .card-title {padding:14px}
+}
+#solicitar :is(input,textarea) {font-family:inherit}
+#solicitar label, #solicitar .section-subtitle, #solicitar .public-request-copy p {font-size:14px;line-height:1.5}
+#solicitar .public-request-actions .btn {font-size:15px}

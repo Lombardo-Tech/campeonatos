@@ -85,8 +85,6 @@
   body[data-screen] #apuestas .public-request-actions button {width:100%}
   body[data-screen] #apuestas .section-heading {text-align:left}
   body[data-screen] #apuestas .section-subtitle {margin-top:6px;font-size:13px}
-  body[data-screen] :is(.list-card,.stat-card,.public-pro-card) {background:white;color:#143526;border-color:#dce8e0}
-  body[data-screen] :is(.leader-row,.leader-person,.stat-card,.public-pro-card) :is(b,strong,h3,small) {color:#16563e}
 }
 @media screen {
   body[data-screen] #matchesGrid.tree {gap:20px;padding:0 7px 10px;border-radius:14px;overflow:auto}
@@ -129,10 +127,6 @@ body[data-screen] .hero-copy > .cup-tools #shareCup {max-width:62px;padding-inli
 @media screen {
   body[data-screen] main {display:flex;flex-direction:column}
   body[data-screen] #solicitar {order:2}
-  body[data-screen] #solicitar .public-request-card,
-  body[data-screen] #solicitar :is(input,textarea) {background:white;color:#143526;border-color:#dce8e0}
-  body[data-screen] #solicitar :is(label,p,small) {color:#446152}
-  body[data-screen] #solicitar .btn {background:#08734b;color:white}
   body[data-screen] .hero-copy > .cup-tools {min-width:0}
   body[data-screen] .hero-copy > .cup-tools button {white-space:normal}
 }
@@ -141,7 +135,7 @@ body[data-screen] .hero-copy > .cup-tools #shareCup {max-width:62px;padding-inli
   background:#dbfadd;color:#08492f;font:700 13px system-ui;border-radius:10px;margin-top:14px
 }
 #featured .challenge span {font-size:18px}
-#formatInfo .kicker {color:#9ceabf}
+
 #betPage .personal-result {display:block;color:#d3ff80;font-size:28px;margin:14px 0}
 #recentBets [data-status=ganaste] {color:#086135;background:#dcfae2}
 #recentBets [data-status=perdiste] {color:#9b2838;background:#ffe7ed}
