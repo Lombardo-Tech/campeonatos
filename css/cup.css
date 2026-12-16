@@ -100,7 +100,7 @@
   .round {min-width:0; flex-basis:0}
 }
 
-.public-page [hidden] {display:none!important}
+.public-page #solicitar[data-closed], .public-page [hidden] {display:none!important}
 .views {flex-wrap:wrap}
 .mobile-app .topbar {position:static}
 .mobile-app .app-tabs {
