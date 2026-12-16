@@ -1,5 +1,5 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Apuesta entre amigos</title><meta name="theme-color" content="#07111f"><link rel="icon" href="img/favicon-32.png"><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/cup.css"><link rel="stylesheet" href="css/matchday.css"></head><body class="public-page"><header class="topbar"><a class="brand" href="./"><span class="brand-mark">⚽</span><span><b>Campeonatos</b><small>Apuesta entre amigos</small></span></a></header><main><section class="container section bet-accept-page"><div id="betAccount"></div><div id="betPage" hidden class="bet-accept-card"><div class="empty">Cargando apuesta...</div></div></section></main><script type="module">
-import { betAccount, isParticipant, outcome } from './js/private-bets.js';
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Apuesta entre amigos</title><meta name="theme-color" content="#07111f"><link rel="icon" href="img/favicon-32.png"><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/cup.css"><link rel="stylesheet" href="css/matchday.css"></head><body class="public-page"><header class="topbar"><a class="brand" href="./"><span class="brand-mark">⚽</span><span><b>Campeonatos</b><small>Apuesta entre amigos</small></span></a></header><main><section class="container section bet-accept-page"><div id="betPage" hidden class="bet-accept-card"><div class="empty">Cargando apuesta...</div></div></section></main><script type="module">
+import { betSession, betDb, isParticipant, outcome } from './js/private-bets.js';
 import { canPropose } from './js/matchday.js';
 import { esc } from './js/common.js';
 import { db } from './js/firebase.js';
@@ -9,26 +9,23 @@ const box = document.querySelector('#betPage');
 const params = new URLSearchParams(location.search);
 const tid = params.get('t');
 const id = params.get('id');
-const denied = 'Invitación no disponible para esta cuenta.';
-let stopBet, stopMatch, timer;
+const denied = 'Invitación no disponible en este navegador.';
+let stopMatch, timer;
 function clearMatch() {
   stopMatch?.();
   clearInterval(timer);
 }
 document.querySelector('.brand').href = './?t=' + encodeURIComponent(tid || '') + '#apuestas';
-betAccount(document.querySelector('#betAccount'), user => {
-  stopBet?.();
-  clearMatch();
-  box.textContent = '';
-  box.hidden = !user;
-  if (!user) return;
+async function openInvitation() {
+  box.hidden = false;
   if (!tid || /[.#$\[\]\/]/.test(tid) || !/^apuesta-[a-z0-9-]+$/i.test(id)) {
     box.textContent = denied;
     return;
   }
-  const path = ref(db, 'apuestasPrivadas/' + tid + '/' + id);
+  const user = await betSession(true);
+  const path = ref(betDb, 'apuestasPrivadas/' + tid + '/' + id);
   box.textContent = 'Consultando invitación…';
-  stopBet = onValue(path, snapshot => {
+  onValue(path, snapshot => {
     clearMatch();
     const bet = snapshot.val();
     if (!isParticipant(bet, user)) {
@@ -57,7 +54,7 @@ betAccount(document.querySelector('#betAccount'), user => {
             <div class="bet-accept-amount">Monto acordado <strong>$${Number(bet.amount).toFixed(2)}</strong></div>
             <p>Tu equipo · <b>${esc(creator ? bet.teamName : other)}</b></p>
             <p>${esc(creator ? bet.opponent : bet.bettor)} · <b>${esc(creator ? other : bet.teamName)}</b></p>
-            ${pending && !creator ? `<p>Cuentan los penales. Si persiste el empate, nadie gana.</p>
+            ${pending && !creator ? `<p>Responde como <b>${esc(bet.opponent)}</b> y vuelve a este navegador para ver el resultado. Cuentan los penales. Si persiste el empate, nadie gana.</p>
               <div class="bet-accept-actions"><button id="accept" class="btn">Aceptar apuesta</button>
               <button id="reject" class="btn danger">Rechazar</button></div>` : ''}
             <p role="status"></p><a href="./?t=${encodeURIComponent(tid)}#apuestas">Mis invitaciones</a>
@@ -92,5 +89,6 @@ betAccount(document.querySelector('#betAccount'), user => {
       }
     }, () => { box.textContent = denied; });
   }, () => { clearMatch(); box.textContent = denied; });
-});
+}
+openInvitation().catch(() => { box.textContent = 'No se pudo abrir la invitación. Comprueba tu conexión y recarga la página.'; });
 </script></body></html>
