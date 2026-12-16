@@ -1,3 +1,4 @@
+import { setupScreens, canPropose, recentBets, rememberBet } from './matchday.js';
 import { buildRounds, drawBracket } from './bracket.js';
 import { downloadMatchActPDF } from './acta.js';
 import { isKnockoutStage, knockoutTies, stageDisplayName } from './knockout.js';
@@ -9,8 +10,27 @@ const state={tournaments:{},tid:new URLSearchParams(location.search).get('t')||'
 function normalizePublicUrl(){const params=new URLSearchParams(location.search);const tid=params.get('t');if(location.pathname.endsWith('/index.html')){const q=tid?`?t=${encodeURIComponent(tid)}`:'';history.replaceState({},'',`./${q}`);}}
 normalizePublicUrl();
 const $=s=>document.querySelector(s);
-let treeMode = !window.matchMedia('(max-width: 760px)').matches;
-let allRounds = false;
+setupScreens();
+$('#featured').addEventListener('click', event => {
+  if (event.target.closest('.challenge')) {
+    $('#betMatch').value = $('#featured [data-featured-match]').dataset.featuredMatch;
+    updateBetTeams();
+    return;
+  }
+  const card = event.target.closest('[data-featured-match]');
+  if (card) renderMatchDetail(card.dataset.featuredMatch);
+});
+$('#featured').addEventListener('keydown', event => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    event.target.click();
+  }
+});
+let treeMode = true;
+let focusedRound = '';
+const compact = matchMedia('(max-width: 760px)');
+compact.addEventListener('change', () => { if (state.tid) renderMatches(); });
+let allRounds = true;
 $('#allRounds').onclick = () => {
   allRounds = !allRounds;
   renderMatches();
@@ -45,9 +65,13 @@ function selectPublicTournament(tid){
     state.manualPhaseTournamentId = '';
     state.matches = {};
   }
+  treeMode = true;
+  focusedRound = '';
+  $('#betWhatsapp').hidden = true;
+  $('#publicBetForm').reset();
   state.tid=tid;
   state.dateFilter='all'; state.dateFilterAuto=true;
-  history.replaceState({},'',`./?t=${encodeURIComponent(tid)}`);
+  history.replaceState({},'',`./?t=${encodeURIComponent(tid)}${location.hash}`);
   renderTournamentPicker();
   closeTournamentPicker();
   loadSelected();
@@ -131,17 +155,18 @@ function startLiveClock(){if(state.liveTimer)clearInterval(state.liveTimer);stat
 function renderFeatured(t){
   const games=Object.entries(state.matches).map(([id,m])=>({id,...m})).sort((a,b)=>String(a.dateValue||'9999').localeCompare(String(b.dateValue||'9999'))||String(a.time||'').localeCompare(String(b.time||'')));
   const live=games.find(m=>['en juego','descanso'].includes(String(m.status||'').toLowerCase()));
-  const today = new Date().toLocaleDateString('sv-SE', {timeZone: 'America/Guayaquil'});
-  const next = live || games.find(game => (!game.dateValue || game.dateValue >= today)
-    && String(game.status || 'programado').toLowerCase() === 'programado')
+
+  const next = live || games.find(canPropose)
     || games.findLast(game => game.status === 'finalizado');
 
   if(!next){$('#featured').innerHTML='<div class="empty">No hay partidos programados.</div>';return;}
+  const challenge = canPropose(next) && !document.body.classList.contains('mobile-app')
+    ? '<a class="challenge" href="#apuestas">Apostar con un amigo <span>→</span></a>' : '';
   const st=String(next.status||'programado').toLowerCase();
   const dateText=next.dateValue?dateLabel(next.dateValue):String(next.roundLabel||'JORNADA POR DEFINIR').toUpperCase();
   const group=next.group?`<span class="featured-group">GRUPO ${esc(next.group)}</span>`:'';
   const minute=['en juego','descanso'].includes(st)?`<span class="live-minute" data-live-minute data-match-id="${esc(next.id)}">${liveMinuteLabel(next)}</span>`:'';
-  $('#featured').innerHTML=`<div class="scoreboard-head"><span>${esc(next.roundLabel || next.phase || '')} · ${liveStateLabel(next)}</span><b>${esc(dateText)}</b></div><div class="featured-match featured-clean" data-featured-match="${esc(next.id)}"><div class="team-side home-side">${teamLogo(next.local,"crest")}<b>${esc(teamName(next.local))}</b><small>LOCAL</small></div><div class="score-center"><span>${['en juego','descanso'].includes(st)?minute:esc(timeLabel(next.time))}</span><strong>${st==='en juego'||st==='finalizado'||st==='descanso'?`${Number(next.homeScore||0)} — ${Number(next.awayScore||0)}`:'VS'}</strong>${st==='en juego'||st==='descanso'?'<i>VS</i>':''}</div><div class="team-side visitor-side">${teamLogo(next.visitor,"crest")}<b>${esc(teamName(next.visitor))}</b><small>VISITANTE</small></div></div>${group}`;
+  $('#featured').innerHTML=`<div class="scoreboard-head"><span>${esc(next.roundLabel || next.phase || '')} · ${liveStateLabel(next)}</span><b>${esc(dateText)}</b></div><div class="featured-match featured-clean" role="button" tabindex="0" data-featured-match="${esc(next.id)}"><div class="team-side home-side">${teamLogo(next.local,"crest")}<b>${esc(teamName(next.local))}</b><small>LOCAL</small></div><div class="score-center"><span>${['en juego','descanso'].includes(st)?minute:esc(timeLabel(next.time))}</span><strong>${st==='en juego'||st==='finalizado'||st==='descanso'?`${Number(next.homeScore||0)} — ${Number(next.awayScore||0)}`:'VS'}</strong>${st==='en juego'||st==='descanso'?'<i>VS</i>':''}</div><div class="team-side visitor-side">${teamLogo(next.visitor,"crest")}<b>${esc(teamName(next.visitor))}</b><small>VISITANTE</small></div></div>${group}${challenge}`;
 }
 function detectNewEvents(next){
   const candidates=[];
@@ -185,7 +210,7 @@ function renderDateFilters(rows){
 function bettingMatches(){
   return Object.entries(state.matches||{}).map(([id,m])=>({id,...m})).filter(m=>{
     const st=String(m.status||'programado').toLowerCase();
-    return st!=='finalizado' && m.local && m.visitor && state.teams[m.local] && state.teams[m.visitor];
+    return canPropose(m) && m.local && m.visitor && state.teams[m.local] && state.teams[m.visitor];
   }).sort((a,b)=>{
     const ra=Number(a.roundNumber||0),rb=Number(b.roundNumber||0);
     if(ra!==rb)return ra-rb;
@@ -198,20 +223,32 @@ function renderBetting(){
   if(!matchSelect||!teamSelect)return;
   const previousMatch=matchSelect.value, previousTeam=teamSelect.value;
   const rows=bettingMatches();
+  const history = recentBets(state.tid);
+  $('#recentBets').innerHTML = history.length ? '<h3>Mis invitaciones en este dispositivo</h3>' +
+    history.map(item => '<a href="apuesta.html?t=' + encodeURIComponent(state.tid) + '&amp;id=' + encodeURIComponent(item.id) + '">' +
+      esc(item.home) + ' vs ' + esc(item.away) + ' · ' + esc(item.opponent) + ' ›</a>').join('') : '';
+  $('#publicBetForm button[type=submit]').disabled = !rows.length || !!$('#publicBetForm').dataset.saving;
   matchSelect.innerHTML='<option value="">Selecciona un partido...</option>'+rows.map(m=>{
-    const st=String(m.status||'programado').toLowerCase();
-    const status=st==='en juego'?' · EN JUEGO':st==='descanso'?' · DESCANSO':'';
-    return `<option value="${esc(m.id)}">${esc(teamName(m.local))} vs ${esc(teamName(m.visitor))} · ${esc(dateName(m))}${status}</option>`;
+    return `<option value="${esc(m.id)}">${esc(teamName(m.local))} vs ${esc(teamName(m.visitor))} · ${esc(dateName(m))}</option>`;
   }).join('');
   if(rows.some(m=>m.id===previousMatch))matchSelect.value=previousMatch;
-  updateBetTeams(previousTeam);
+  if (!rows.length) matchSelect.options[0].textContent = 'Sin partidos disponibles';
+  if (rows.length === 1) matchSelect.value = rows[0].id;
+  updateBetTeams(previousMatch === matchSelect.value ? previousTeam : "");
 }
 function updateBetTeams(preferred=''){
   const match=state.matches?.[$('#betMatch')?.value];
   const select=$('#betTeam'); if(!select)return;
+  $('#picks').replaceChildren();
+  $('#teamSelectLabel').hidden = !!match;
   if(!match){select.innerHTML='<option value="">Primero selecciona un partido</option>';select.disabled=true;updateBetSummary();return;}
   select.disabled=false;
   select.innerHTML=`<option value="">Selecciona el equipo...</option><option value="${esc(match.local)}">${esc(teamName(match.local))} (Local)</option><option value="${esc(match.visitor)}">${esc(teamName(match.visitor))} (Visitante)</option>`;
+  $('#picks').innerHTML = '<b>¿Quién gana?</b>' + [match.local, match.visitor].map(id =>
+    '<button type="button" data-team="' + esc(id) + '">' + teamLogo(id, 'crest') + esc(teamName(id)) + '</button>').join('');
+  for (const button of $('#picks').querySelectorAll('button')) {
+    button.onclick = () => { select.value = button.dataset.team; updateBetSummary(); };
+  }
   if(preferred===match.local||preferred===match.visitor)select.value=preferred;
   updateBetSummary();
 }
@@ -219,6 +256,9 @@ function updateBetSummary(){
   const box=$('#betSummary'); if(!box)return;
   const match=state.matches?.[$('#betMatch')?.value];
   const teamId=$('#betTeam')?.value;
+  for (const button of $('#picks').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', button.dataset.team === teamId);
+  }
   const amount=$('#betAmount')?.value;
   const opponent=$('#betOpponent')?.value.trim();
   if(!match||!teamId){box.textContent='Selecciona un partido y un equipo para ver el resumen.';return;}
@@ -230,24 +270,35 @@ async function submitPublicBet(e){
   const amount=Number($('#betAmount')?.value);
   const bettor=($('#betName')?.value||'').trim(), opponent=($('#betOpponent')?.value||'').trim(), phone=($('#betPhone')?.value||'').trim();
   if(!match||!teamId){if(msg)msg.textContent='Selecciona un partido y el equipo al que le vas.';return;}
-  if(String(match.status||'').toLowerCase()==='finalizado'){if(msg)msg.textContent='Ese partido ya terminó y no acepta nuevas apuestas.';renderBetting();return;}
+  if(!canPropose(match)){if(msg)msg.textContent='Las apuestas para este partido están cerradas.';renderBetting();return;}
   if(!Number.isFinite(amount)||amount<=0){if(msg)msg.textContent='Ingresa un monto válido mayor a $0.';return;}
+  if (!bettor || bettor.toLowerCase() === opponent.toLowerCase()) {
+    msg.textContent = 'Escribe dos nombres distintos para identificar a los participantes.';
+    return;
+  }
   if(!opponent){if(msg)msg.textContent='Indica con quién va la apuesta.';return;}
+  if (!navigator.onLine) { msg.textContent = 'Conéctate para enviar la invitación.'; return; }
   const token=(globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`).replace(/[^a-zA-Z0-9-]/g,'');
   const id=`apuesta-${token}`;
-  const data={id,token,tournamentId:state.tid,matchId:$('#betMatch').value,localId:match.local,visitorId:match.visitor,localName:teamName(match.local),visitorName:teamName(match.visitor),teamId,teamName:teamName(teamId),amount:Number(amount.toFixed(2)),bettor:bettor||'Sin nombre',opponent,phone,status:'pendiente',source:'public',createdAt:new Date().toISOString()};
-  const btn=form.querySelector('button[type="submit"]'); if(btn){btn.disabled=true;btn.textContent='Guardando...';}
+  const data={id,token,includePenalties:true,tournamentId:state.tid,matchId:$('#betMatch').value,localId:match.local,visitorId:match.visitor,localName:teamName(match.local),visitorName:teamName(match.visitor),teamId,teamName:teamName(teamId),amount:Number(amount.toFixed(2)),bettor:bettor||'Sin nombre',opponent,phone,status:'pendiente',source:'public',createdAt:new Date().toISOString()};
+  if(form.dataset.saving) return;
+  form.dataset.saving = 'true';
+  const btn=form.querySelector('button[type="submit"]');
+  btn.disabled=true;
+  btn.textContent='Guardando...';
   try{
     await set(ref(db,`apuestas/${state.tid}/${id}`),data);
+    rememberBet(data);
+    if(data.tournamentId !== state.tid) return;
     const who=bettor||'Yo';
     const betUrl=new URL(`apuesta.html?t=${encodeURIComponent(state.tid)}&id=${encodeURIComponent(id)}`, location.href).href;
     const text=`Hola ${opponent}, te propongo esta apuesta de $${data.amount.toFixed(2)} para el partido ${teamName(match.local)} vs ${teamName(match.visitor)}.\n\n${who} le va a ${data.teamName}.\n\nRevisa y acepta aquí: ${betUrl}`;
     const wa=`https://wa.me/?text=${encodeURIComponent(text)}`;
     form.reset(); $('#betTeam').innerHTML='<option value="">Primero selecciona un partido</option>';$('#betTeam').disabled=true;updateBetSummary();
     if(msg)msg.textContent='✅ Apuesta registrada correctamente.';
-    const share=$('#betWhatsapp'); if(share){share.hidden=false;share.innerHTML=`<div><b>¿Quieres compartir la apuesta por WhatsApp?</b><small>El mensaje incluye el enlace privado para que ${esc(opponent)} pueda aceptar o rechazar.</small><div class="bet-share-link"><input readonly value="${esc(betUrl)}" aria-label="Enlace de la apuesta"><button type="button" class="btn" id="copyBetLink">📋 Copiar enlace</button></div></div><a class="btn primary" href="${esc(wa)}" target="_blank" rel="noopener">💬 Compartir por WhatsApp</a>`; const copy=$('#copyBetLink'); copy?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(betUrl);copy.textContent='✅ Enlace copiado';}catch{copy.textContent='Copia el enlace de arriba';}});}
+    const share=$('#betWhatsapp'); if(share){share.hidden=false;share.innerHTML=`<div><b>¿Quieres compartir la apuesta por WhatsApp?</b><small>Envía el enlace solo a tu rival para que ${esc(opponent)} pueda aceptar o rechazar.</small><div class="bet-share-link"><input readonly value="${esc(betUrl)}" aria-label="Enlace de la apuesta"><button type="button" class="btn" id="copyBetLink">📋 Copiar enlace</button></div></div><a class="btn primary" href="${esc(wa)}" target="_blank" rel="noopener">💬 Compartir por WhatsApp</a>`; const copy=$('#copyBetLink'); copy?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(betUrl);copy.textContent='✅ Enlace copiado';}catch{copy.textContent='Copia el enlace de arriba';}});}
   }catch(err){console.error(err);if(msg)msg.textContent='No se pudo registrar la apuesta. Intenta nuevamente.';}
-  finally{if(btn){btn.disabled=false;btn.textContent='⚽ Registrar apuesta';}}
+  finally{delete form.dataset.saving;btn.textContent='Crear invitación';renderBetting();}
 }
 function matchIsInStage(match, stage){
   return !stage.id || match.stageId === stage.id
@@ -326,12 +377,25 @@ function renderMatches(){
   grid.classList.toggle('tree', showTree);
   $('#allRounds').hidden = true;
   $('.phase-select-wrap').hidden = showTree;
+  const nav = $('#roundNav');
+  nav.hidden = !showTree || !compact.matches || rounds.length < 2;
   if (showTree) {
     grid.classList.remove('knockout-ties');
     $('#dateFilters').hidden = true;
-    $('#allRounds').hidden = rounds.length <= 3;
+    $('#allRounds').hidden = compact.matches || rounds.length <= 3;
     $('#allRounds').textContent = allRounds ? 'Desde cuartos' : 'Todas las rondas';
-    drawBracket(grid, allRounds ? rounds : rounds.slice(-3), teamName, teamLogo);
+    let visible = allRounds ? rounds : rounds.slice(-3);
+    if (!nav.hidden) {
+      const selected = rounds.find(round => round.title === focusedRound) || rounds.at(-1);
+      const index = rounds.indexOf(selected);
+      nav.innerHTML = rounds.map((round, i) => '<button aria-pressed="' + (i === index) + '">' +
+        esc(round.title.replace(' de final', '')) + '</button>').join('');
+      Array.from(nav.children).forEach((button, i) => {
+        button.onclick = () => { focusedRound = rounds[i].title; renderMatches(); };
+      });
+      visible = rounds.slice(Math.max(0, index - 1), Math.max(2, index + 1));
+    }
+    drawBracket(grid, visible, teamName, teamLogo);
     if (state.selectedMatchId && state.matches[state.selectedMatchId]) refreshOpenMatchDetail();
     bindMatchInteractions();
     return;
@@ -505,6 +569,7 @@ async function submitPublicRegistration(e){
 
 $('#publicRegistrationForm')?.addEventListener('submit',submitPublicRegistration);
 $('#publicBetForm')?.addEventListener('submit',submitPublicBet);
+$('#betTeam').required = false;
 $('#betMatch')?.addEventListener('change',()=>updateBetTeams());
 $('#betTeam')?.addEventListener('change',updateBetSummary);
 ['betAmount','betOpponent','betName'].forEach(id=>$('#'+id)?.addEventListener('input',updateBetSummary));

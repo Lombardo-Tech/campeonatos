@@ -1,0 +1,138 @@
+.match-nav, .mobile-admin { display:none }
+#apuestas .section-subtitle { color:#486457; max-width:610px; line-height:1.5 }
+#apuestas .betting-card, .bet-accept-page .bet-accept-card {
+  background:white; color:#143526; border:1px solid #d9e5de; border-radius:18px; padding:20px;
+}
+#apuestas :is(label, .bet-summary, .bet-summary b, .bet-summary small, .public-request-msg, .bet-whatsapp, .bet-whatsapp small) { color:#254635 }
+#apuestas :is(input,select,.bet-summary,.bet-whatsapp) {
+  background:#f4f8f6; color:#173c2b; border:1px solid #dbe6e0; border-radius:12px; min-width:0;
+}
+#apuestas :is(input,select) {font-size:16px; padding:12px; width:100%}
+#apuestas .btn {background:#08784b;color:white;border:0;min-height:46px}
+#apuestas .btn:disabled {opacity:.55}
+#picks {display:grid; grid-template-columns:1fr 1fr; gap:10px}
+#picks:empty {display:none}
+#picks b {grid-column:1/-1; font-size:14px}
+#picks button {
+  display:grid; justify-items:center; gap:8px; padding:14px 6px; font:700 14px system-ui;
+  background:white; border:1px solid #ccdbd1; border-radius:14px; color:#123629; cursor:pointer;
+}
+#picks .crest {width:46px;height:46px}
+#picks [aria-pressed=true] {background:#e4faec; box-shadow:inset 0 0 0 2px #078154}
+#recentBets a {display:block; padding:14px 0; border-top:1px solid #dde8df; color:#086740}
+#recentBets h3 {margin:24px 0 12px;font-size:16px}
+#roundNav {display:flex; overflow:auto; gap:4px; margin:0 0 12px}
+#roundNav button {
+  flex:1; background:transparent; color:#50665c; font:600 12px system-ui; padding:10px 3px;
+  border:0; border-bottom:3px solid transparent;
+}
+#roundNav [aria-pressed=true] {border-color:#08754c;color:#075b39}
+@media (max-width:760px), (display-mode:standalone) {
+  body[data-screen] {
+    padding-bottom:calc(82px + env(safe-area-inset-bottom));
+    background:#f1f5f3; font-family:system-ui,sans-serif;
+  }
+  body[data-screen] > :is(.topbar, footer), body[data-screen] .selector-wrap label,
+  body[data-screen]:not([data-screen="partidos"]) #featured {display:none!important}
+  body[data-screen] .hero {
+    width:100%; max-width:none; padding:calc(10px + env(safe-area-inset-top)) 14px 14px;
+    background:linear-gradient(135deg,#007447,#005537); display:grid;grid-template-columns:1fr;gap:12px;
+  }
+  body[data-screen] .hero-copy {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+  body[data-screen] .selector-wrap, body[data-screen] #tournamentPicker {max-width:none; min-width:0; width:100%}
+  body[data-screen] #tournamentPickerButton {
+    background:transparent; padding:0; border:0; min-height:46px; color:white; box-shadow:none; gap:8px;
+  }
+  body[data-screen] #tournamentPickerButton .picker-current-text b {color:white; font-size:15px}
+  body[data-screen] #tournamentPickerButton .picker-current-text small {color:#bce7d3}
+  body[data-screen] .picker-chevron {background:transparent;border:0;width:20px}
+  body[data-screen] .hero-copy > .cup-tools {margin:0; gap:5px; justify-content:end}
+  body[data-screen] .hero-copy > .cup-tools button {
+    border:1px solid #ffffff55; background:#ffffff12; color:white; padding:4px 8px;
+    font-size:11px; min-height:38px; line-height:1.15; max-width:70px;
+  }
+  body[data-screen] #shareCup {max-width:54px}
+  body[data-screen] #featured {background:#003d2c88; border:1px solid #ffffff26; padding:15px 12px; box-shadow:none}
+  body[data-screen] #featured .scoreboard-head {display:flex;justify-content:space-between;gap:8px;font-size:10px}
+  body[data-screen] #featured .crest {width:58px;height:58px}
+  body[data-screen] #featured .score-center span {font-size:16px}
+  body[data-screen] #featured .team-side b {font-size:14px}
+  body[data-screen] .match-nav {
+    display:flex;position:fixed;z-index:100;bottom:0;left:0;right:0;background:white;
+    padding:8px 5px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #dee7e1;
+    box-shadow:0 -4px 20px #073c2410;
+  }
+  .match-nav a {display:grid;justify-items:center;gap:4px;flex:1;color:#65796f;font:600 11px system-ui;padding:4px 0}
+  .match-nav svg {width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+  .match-nav [aria-current] {color:#007147}
+  .mobile-admin {display:block;float:right;font-size:13px;color:#086744;padding:8px}
+  body[data-screen] main > .section {padding:16px 0}
+  body[data-screen] #partidos .section-heading {justify-content:space-between; text-align:left;flex-direction:row;margin-bottom:10px}
+  body[data-screen] .section-heading h2 {font-size:22px;letter-spacing:-.6px}
+  body[data-screen] .section-heading .kicker, body[data-screen] #printTree {display:none}
+  body[data-screen] .views {margin:0;gap:5px}
+  body[data-screen] .views button {font-size:12px;padding:8px 14px}
+  body[data-screen] #partidos.expanded {padding:calc(18px + env(safe-area-inset-top)) 12px 32px}
+  body[data-screen] #apuestas .betting-card {padding:15px}
+  #apuestas .form-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+  #apuestas .form-grid > * {grid-column:1; min-width:0}
+  #apuestas .public-request-actions button {width:100%}
+  #apuestas .section-heading {text-align:left}
+  #apuestas .section-subtitle {margin-top:6px;font-size:13px}
+  body[data-screen] :is(.list-card,.stat-card,.public-pro-card) {background:white;color:#143526;border-color:#dce8e0}
+  body[data-screen] :is(.leader-row,.leader-person,.stat-card,.public-pro-card) :is(b,strong,h3,small) {color:#16563e}
+}
+@media (max-width:760px) {
+  body[data-screen] #matchesGrid.tree {gap:20px;padding:0 7px 10px;border-radius:14px;overflow:auto}
+  body[data-screen] .round {flex:1 0 calc(50% - 10px);min-width:136px}
+  body[data-screen] .round h3 {font-size:12px;margin:12px 0 0}
+  body[data-screen] .club {font-size:10px;gap:4px;padding-left:4px;min-height:40px;position:relative}
+  body[data-screen] .club .crest {width:21px;height:21px;flex-shrink:0}
+  body[data-screen] .club small {font-size:9px;position:absolute;bottom:1px;left:29px}
+  body[data-screen] .club strong {font-size:13px;width:23px;flex-shrink:0;align-self:stretch}
+  body[data-screen] .kickoff {font-size:9px;line-height:1.2}
+  body[data-screen] .kickoff button {padding:3px 1px}
+  body[data-screen] .branch, body[data-screen] .branch::after {width:10px}
+  body[data-screen] .round:last-child:not(:first-child) .pair {border-color:#95bfa9}
+  body[data-screen] .tournament-picker-menu {width:calc(100vw - 28px)}
+}
+@media print {body[data-screen] .match-nav {display:none}}
+
+body[data-screen] .match-nav a {color:#52695f}
+body[data-screen] .match-nav a[aria-current] {color:#007147;font-weight:750}
+body[data-screen] .match-nav a[aria-current] svg {background:#d7f5e5;border-radius:8px;width:42px}
+body[data-screen] #tournamentPickerButton .picker-current-text b {white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+body[data-screen] .hero-copy > .cup-tools #shareCup {max-width:62px;padding-inline:3px}
+#betPage .bet-accept-head {background:#075c40;border-radius:14px}
+#betPage .bet-accept-head .kicker {color:#bcf7d7}
+#betPage .bet-accept-question {line-height:1.5}
+#betPage #accept {background:#067449;color:white}
+#betPage .bet-accept-body {padding-inline:4px}
+#betPage .bet-accept-result {color:#145037;background:#eaf8ef}
+#betPage a {color:#065438;text-decoration:underline}
+#betPage .empty {background:white;color:#163629}
+#featured .featured-match {cursor:pointer}
+@media(max-width:360px){
+  body[data-screen] .hero-copy > .cup-tools button {max-width:60px;font-size:10px;padding-inline:3px}
+  body[data-screen] .hero-copy > .cup-tools #shareCup {max-width:52px}
+  body[data-screen] #tournamentPickerButton .picker-current-text b {font-size:12px}
+  .match-nav a {font-size:10px}
+}
+#betPage .phase-badge {display:inline-flex!important;margin-top:8px}
+#betPage .bet-accept-question {font:600 16px/1.5 system-ui}
+@media (max-width:760px), (display-mode:standalone) {
+  body[data-screen] main {display:flex;flex-direction:column}
+  body[data-screen] #solicitar {order:2}
+  body[data-screen] #solicitar .public-request-card,
+  body[data-screen] #solicitar :is(input,textarea) {background:white;color:#143526;border-color:#dce8e0}
+  body[data-screen] #solicitar :is(label,p,small) {color:#446152}
+  body[data-screen] #solicitar .btn {background:#08734b;color:white}
+  body[data-screen] .hero-copy > .cup-tools {min-width:0}
+  body[data-screen] .hero-copy > .cup-tools button {white-space:normal}
+}
+#featured .challenge {
+  display:flex;justify-content:center;align-items:center;gap:10px;min-height:38px;
+  background:#dbfadd;color:#08492f;font:700 13px system-ui;border-radius:10px;margin-top:14px
+}
+#featured .challenge span {font-size:18px}
+#formatInfo .kicker {color:#9ceabf}

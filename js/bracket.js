@@ -44,7 +44,7 @@ export function drawBracket(grid, rounds, name, logo) {
         return '<button data-match-id="' + esc(match.id) + '">' + esc(label || 'Ver partido') + '</button>';
       }).join('');
       let connector = '';
-      if (tie.target) {
+      if (tie.target && rounds[column + 1]) {
         const next = rounds[column + 1].ties;
         const delta = height * ((next.indexOf(tie.target) + .5) / next.length - (index + .5) / round.ties.length);
         connector = '<i class="branch ' + (delta < 0 ? 'up' : '') + '" style="--distance:' + Math.abs(delta) / height + ';height:' + Math.abs(delta) + 'px"></i>';
