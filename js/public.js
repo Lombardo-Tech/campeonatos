@@ -1,4 +1,4 @@
-import { setupScreens, canPropose, recentBets, rememberBet } from './matchday.js';
+import { mobileDevice, setupScreens, canPropose, recentBets, rememberBet } from './matchday.js';
 import { buildRounds, drawBracket } from './bracket.js';
 import { downloadMatchActPDF } from './acta.js';
 import { isKnockoutStage, knockoutTies, stageDisplayName } from './knockout.js';
@@ -28,8 +28,6 @@ $('#featured').addEventListener('keydown', event => {
 });
 let treeMode = true;
 let focusedRound = '';
-const compact = matchMedia('(max-width: 760px)');
-compact.addEventListener('change', () => { if (state.tid) renderMatches(); });
 let allRounds = true;
 $('#allRounds').onclick = () => {
   allRounds = !allRounds;
@@ -56,7 +54,15 @@ $('#phaseSelector')?.addEventListener('change', event => {
 });
 function publicTournaments(){return Object.entries(state.tournaments).filter(([,t])=>{if(!t||t.public===false||t.status==='archived')return false;/* Los torneos creados por organizadores solo son públicos después del pago. Los torneos legacy/global sin ownerUid conservan su publicación normal. */return t.ownerUid ? (['active','finished'].includes(t.status)&&t.paymentStatus==='paid') : ['active','finished'].includes(t.status);}).sort((a,b)=>String(a[1].name||a[0]).localeCompare(String(b[1].name||b[0]),'es'));}
 onValue(ref(db,'tournaments'),snap=>{state.tournaments=snap.val()||{};renderCatalog();loadSelected();});
-function loadSelected(){state.eventsReady=false;state.seenEvents.clear();if(state.liveTimer){clearInterval(state.liveTimer);state.liveTimer=null;}state.unsub.forEach(fn=>{try{fn();}catch{}});state.unsub=[];const list=publicTournaments();if(!list.length){$('#featured').innerHTML='<div class="empty">Todavía no hay torneos publicados.</div>';$('#matchesGrid').innerHTML='';$('#phaseSelector').replaceChildren();$('#phaseSelector').disabled=true;$('#dateFilters').replaceChildren();$('#standings').innerHTML='';$('#stats').innerHTML='';$('#scorers').innerHTML='';$('#discipline').innerHTML='';return;}const allowed=state.tid&&list.some(([id])=>id===state.tid);if(!allowed){state.tid=list[0][0];state.manualPhaseTournamentId='';state.matches={};}const t=state.tournaments[state.tid];renderTournamentPicker();document.title=`${t.name||'Torneo'} ${t.season||''}`.trim();state.unsub.push(onValue(ref(db,`equipos/${state.tid}`),s=>{state.teams=s.val()||{};renderAll();}));state.unsub.push(onValue(ref(db,`partidos/${state.tid}`),s=>{state.matches=s.val()||{};renderAll();}));state.unsub.push(onValue(ref(db,`jugadores/${state.tid}`),s=>{state.players=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`noticias/${state.tid}`),s=>{state.news=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`patrocinadores/${state.tid}`),s=>{state.sponsors=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`sedes/${state.tid}`),s=>{state.venues=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`premios/${state.tid}`),s=>{state.awards=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`eventos/${state.tid}`),s=>{const next=s.val()||{}; if(!state.eventsReady){state.events=next;state.eventsReady=true;Object.entries(next).forEach(([mid,evs])=>Object.keys(evs||{}).forEach(eid=>state.seenEvents.add(`${mid}/${eid}`)));renderAll();return;} state.events=next;renderAll();detectNewEvents(next); })); startLiveClock();}
+function loadSelected(){
+  if (!publicTournaments().length) {
+    stopInvitations.forEach(stop => stop());
+    stopInvitations = [];
+    historyKey = '';
+    $('#recentBets').replaceChildren();
+    $('#betWhatsapp').hidden = true;
+  }
+  state.eventsReady=false;state.seenEvents.clear();if(state.liveTimer){clearInterval(state.liveTimer);state.liveTimer=null;}state.unsub.forEach(fn=>{try{fn();}catch{}});state.unsub=[];const list=publicTournaments();if(!list.length){$('#featured').innerHTML='<div class="empty">Todavía no hay torneos publicados.</div>';$('#matchesGrid').innerHTML='';$('#phaseSelector').replaceChildren();$('#phaseSelector').disabled=true;$('#dateFilters').replaceChildren();$('#standings').innerHTML='';$('#stats').innerHTML='';$('#scorers').innerHTML='';$('#discipline').innerHTML='';return;}const allowed=state.tid&&list.some(([id])=>id===state.tid);if(!allowed){state.tid=list[0][0];state.manualPhaseTournamentId='';state.matches={};}const t=state.tournaments[state.tid];renderTournamentPicker();document.title=`${t.name||'Torneo'} ${t.season||''}`.trim();state.unsub.push(onValue(ref(db,`equipos/${state.tid}`),s=>{state.teams=s.val()||{};renderAll();}));state.unsub.push(onValue(ref(db,`partidos/${state.tid}`),s=>{state.matches=s.val()||{};renderAll();}));state.unsub.push(onValue(ref(db,`jugadores/${state.tid}`),s=>{state.players=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`noticias/${state.tid}`),s=>{state.news=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`patrocinadores/${state.tid}`),s=>{state.sponsors=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`sedes/${state.tid}`),s=>{state.venues=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`premios/${state.tid}`),s=>{state.awards=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`eventos/${state.tid}`),s=>{const next=s.val()||{}; if(!state.eventsReady){state.events=next;state.eventsReady=true;Object.entries(next).forEach(([mid,evs])=>Object.keys(evs||{}).forEach(eid=>state.seenEvents.add(`${mid}/${eid}`)));renderAll();return;} state.events=next;renderAll();detectNewEvents(next); })); startLiveClock();}
 function selectPublicTournament(tid){
   tid=String(tid||'');
   const list=publicTournaments();
@@ -68,6 +74,7 @@ function selectPublicTournament(tid){
   treeMode = true;
   focusedRound = '';
   $('#betWhatsapp').hidden = true;
+  $('#publicBetMsg').textContent = '';
   $('#publicBetForm').reset();
   state.tid=tid;
   state.dateFilter='all'; state.dateFilterAuto=true;
@@ -218,15 +225,54 @@ function bettingMatches(){
     return da.localeCompare(db)||String(a.time||'').localeCompare(String(b.time||''));
   });
 }
+
+let historyKey = '';
+let stopInvitations = [];
+function renderInvitations() {
+  const tid = state.tid;
+  const history = recentBets(tid);
+  const key = JSON.stringify([tid, history]);
+  if (historyKey === key) return;
+  historyKey = key;
+  stopInvitations.forEach(stop => stop());
+  const list = $('#recentBets');
+  list.innerHTML = history.length ? '<h3>Mis invitaciones en este dispositivo</h3>' : '';
+  stopInvitations = history.map(item => {
+    const link = document.createElement('a');
+    link.href = 'apuesta.html?t=' + encodeURIComponent(tid) + '&id=' + encodeURIComponent(item.id);
+    const label = document.createElement('span');
+    label.textContent = item.home + ' vs ' + item.away + ' · ' +
+      (item.received ? 'De ' : 'Para ') + item.opponent;
+    const badge = document.createElement('strong');
+    badge.setAttribute('aria-live', 'polite');
+    badge.textContent = 'Consultando…';
+    link.append(label, badge);
+    list.append(link);
+    const statuses = {pendiente:'Pendiente', aceptada:'Aceptada', rechazada:'Rechazada'};
+    return onValue(ref(db, 'apuestas/' + tid + '/' + item.id), snapshot => {
+      if (historyKey !== key) return;
+      const status = snapshot.val()?.status;
+      badge.textContent = statuses[status] || 'No disponible';
+      badge.dataset.status = status || 'unknown';
+      const share = $('#betWhatsapp');
+      if (share.dataset.id === item.id && status !== 'pendiente') {
+        share.hidden = true;
+        $('#publicBetMsg').textContent = 'Invitación · ' + badge.textContent;
+      }
+    }, () => { badge.textContent = 'Sin acceso'; });
+  });
+}
+window.addEventListener('storage', event => {
+  if (event.key === 'bets:' + state.tid) renderInvitations();
+});
+window.addEventListener('pageshow', () => { if (state.tid) renderInvitations(); });
+
 function renderBetting(){
   const matchSelect=$('#betMatch'), teamSelect=$('#betTeam');
   if(!matchSelect||!teamSelect)return;
   const previousMatch=matchSelect.value, previousTeam=teamSelect.value;
   const rows=bettingMatches();
-  const history = recentBets(state.tid);
-  $('#recentBets').innerHTML = history.length ? '<h3>Mis invitaciones en este dispositivo</h3>' +
-    history.map(item => '<a href="apuesta.html?t=' + encodeURIComponent(state.tid) + '&amp;id=' + encodeURIComponent(item.id) + '">' +
-      esc(item.home) + ' vs ' + esc(item.away) + ' · ' + esc(item.opponent) + ' ›</a>').join('') : '';
+  renderInvitations();
   $('#publicBetForm button[type=submit]').disabled = !rows.length || !!$('#publicBetForm').dataset.saving;
   matchSelect.innerHTML='<option value="">Selecciona un partido...</option>'+rows.map(m=>{
     return `<option value="${esc(m.id)}">${esc(teamName(m.local))} vs ${esc(teamName(m.visitor))} · ${esc(dateName(m))}</option>`;
@@ -296,7 +342,7 @@ async function submitPublicBet(e){
     const wa=`https://wa.me/?text=${encodeURIComponent(text)}`;
     form.reset(); $('#betTeam').innerHTML='<option value="">Primero selecciona un partido</option>';$('#betTeam').disabled=true;updateBetSummary();
     if(msg)msg.textContent='✅ Apuesta registrada correctamente.';
-    const share=$('#betWhatsapp'); if(share){share.hidden=false;share.innerHTML=`<div><b>¿Quieres compartir la apuesta por WhatsApp?</b><small>Envía el enlace solo a tu rival para que ${esc(opponent)} pueda aceptar o rechazar.</small><div class="bet-share-link"><input readonly value="${esc(betUrl)}" aria-label="Enlace de la apuesta"><button type="button" class="btn" id="copyBetLink">📋 Copiar enlace</button></div></div><a class="btn primary" href="${esc(wa)}" target="_blank" rel="noopener">💬 Compartir por WhatsApp</a>`; const copy=$('#copyBetLink'); copy?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(betUrl);copy.textContent='✅ Enlace copiado';}catch{copy.textContent='Copia el enlace de arriba';}});}
+    const share=$('#betWhatsapp'); if(share){share.dataset.id=id;share.hidden=false;share.innerHTML=`<div><b>¿Quieres compartir la apuesta por WhatsApp?</b><small>Envía el enlace solo a tu rival para que ${esc(opponent)} pueda aceptar o rechazar.</small><div class="bet-share-link"><input readonly value="${esc(betUrl)}" aria-label="Enlace de la apuesta"><button type="button" class="btn" id="copyBetLink">📋 Copiar enlace</button></div></div><a class="btn primary" href="${esc(wa)}" target="_blank" rel="noopener">💬 Compartir por WhatsApp</a>`; const copy=$('#copyBetLink'); copy?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(betUrl);copy.textContent='✅ Enlace copiado';}catch{copy.textContent='Copia el enlace de arriba';}});}
   }catch(err){console.error(err);if(msg)msg.textContent='No se pudo registrar la apuesta. Intenta nuevamente.';}
   finally{delete form.dataset.saving;btn.textContent='Crear invitación';renderBetting();}
 }
@@ -378,11 +424,11 @@ function renderMatches(){
   $('#allRounds').hidden = true;
   $('.phase-select-wrap').hidden = showTree;
   const nav = $('#roundNav');
-  nav.hidden = !showTree || !compact.matches || rounds.length < 2;
+  nav.hidden = !showTree || !mobileDevice || rounds.length < 2;
   if (showTree) {
     grid.classList.remove('knockout-ties');
     $('#dateFilters').hidden = true;
-    $('#allRounds').hidden = compact.matches || rounds.length <= 3;
+    $('#allRounds').hidden = mobileDevice || rounds.length <= 3;
     $('#allRounds').textContent = allRounds ? 'Desde cuartos' : 'Todas las rondas';
     let visible = allRounds ? rounds : rounds.slice(-3);
     if (!nav.hidden) {

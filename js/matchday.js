@@ -1,4 +1,7 @@
-const mobile = matchMedia('(max-width: 760px), (display-mode: standalone)');
+// Installation changes display-mode on both PCs and phones. iPadOS can report a Mac.
+export const mobileDevice = navigator.userAgentData?.mobile === true
+  || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const screens = [
   ['partidos', 'Partidos', 'M3 4h18v16H3z M12 4v16 M3 9h3v6H3 M21 9h-3v6h3 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
   ['posiciones', 'Tabla', 'M3 5h18v14H3z M3 10h18 M3 15h18 M9 5v14'],
@@ -8,7 +11,7 @@ const screens = [
 ];
 
 export function setupScreens() {
-  if (document.body.classList.contains('mobile-app')) return;
+  if (!mobileDevice || document.body.classList.contains('mobile-app')) return;
   const menu = document.createElement('nav');
   menu.className = 'match-nav';
   menu.setAttribute('aria-label', 'Campeonato');
@@ -30,11 +33,10 @@ export function setupScreens() {
     }
     for (const section of document.querySelectorAll('main > section:not(.hero)')) {
       const group = !section.id || section.id === 'solicitar' ? 'ecosistema' : section.id;
-      section.hidden = mobile.matches && group !== current;
+      section.hidden = group !== current;
     }
-    if (mobile.matches) window.scrollTo({top:0, behavior:'instant'});
+    window.scrollTo({top:0, behavior:'instant'});
   }
-  mobile.addEventListener('change', navigate);
   window.addEventListener('hashchange', navigate);
   navigate();
 }
@@ -48,13 +50,15 @@ export function canPropose(match) {
 
 export function recentBets(tid) {
   try {
-    return JSON.parse(localStorage.getItem('bets:' + tid) || '[]');
+    const items = JSON.parse(localStorage.getItem('bets:' + tid) || '[]');
+    return items.filter(item => /^apuesta-[a-z0-9-]+$/i.test(item?.id)).slice(0, 20);
   } catch { return []; }
 }
 
-export function rememberBet(bet) {
+export function rememberBet(bet, received = false) {
   const recent = recentBets(bet.tournamentId).filter(item => item.id !== bet.id);
-  recent.unshift({id:bet.id, home:bet.localName, away:bet.visitorName, opponent:bet.opponent});
+  recent.unshift({id:bet.id, home:bet.localName, away:bet.visitorName,
+    opponent:received ? bet.bettor : bet.opponent, received});
   try { localStorage.setItem('bets:' + bet.tournamentId, JSON.stringify(recent.slice(0,20))); }
   catch { /* The invitation remains available from the shared link. */ }
 }

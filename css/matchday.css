@@ -19,7 +19,12 @@
 }
 #picks .crest {width:46px;height:46px}
 #picks [aria-pressed=true] {background:#e4faec; box-shadow:inset 0 0 0 2px #078154}
-#recentBets a {display:block; padding:14px 0; border-top:1px solid #dde8df; color:#086740}
+#recentBets a {display:flex;justify-content:space-between;align-items:center;gap:10px; padding:14px 0; border-top:1px solid #dde8df; color:#086740}
+#recentBets span {overflow-wrap:anywhere}
+#recentBets strong {font-size:12px;padding:6px 10px;background:#edf1ef;color:#42584d;border-radius:16px}
+#recentBets [data-status=aceptada] {background:#dbf8e9;color:#066d42}
+#recentBets [data-status=pendiente] {background:#fff3ce;color:#805408}
+#recentBets [data-status=rechazada] {background:#ffe8e8;color:#973335}
 #recentBets h3 {margin:24px 0 12px;font-size:16px}
 #roundNav {display:flex; overflow:auto; gap:4px; margin:0 0 12px}
 #roundNav button {
@@ -27,7 +32,7 @@
   border:0; border-bottom:3px solid transparent;
 }
 #roundNav [aria-pressed=true] {border-color:#08754c;color:#075b39}
-@media (max-width:760px), (display-mode:standalone) {
+@media screen {
   body[data-screen] {
     padding-bottom:calc(82px + env(safe-area-inset-bottom));
     background:#f1f5f3; font-family:system-ui,sans-serif;
@@ -65,7 +70,7 @@
   .match-nav a {display:grid;justify-items:center;gap:4px;flex:1;color:#65796f;font:600 11px system-ui;padding:4px 0}
   .match-nav svg {width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
   .match-nav [aria-current] {color:#007147}
-  .mobile-admin {display:block;float:right;font-size:13px;color:#086744;padding:8px}
+  body[data-screen] .mobile-admin {display:block;float:right;font-size:13px;color:#086744;padding:8px}
   body[data-screen] main > .section {padding:16px 0}
   body[data-screen] #partidos .section-heading {justify-content:space-between; text-align:left;flex-direction:row;margin-bottom:10px}
   body[data-screen] .section-heading h2 {font-size:22px;letter-spacing:-.6px}
@@ -74,15 +79,15 @@
   body[data-screen] .views button {font-size:12px;padding:8px 14px}
   body[data-screen] #partidos.expanded {padding:calc(18px + env(safe-area-inset-top)) 12px 32px}
   body[data-screen] #apuestas .betting-card {padding:15px}
-  #apuestas .form-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-  #apuestas .form-grid > * {grid-column:1; min-width:0}
-  #apuestas .public-request-actions button {width:100%}
-  #apuestas .section-heading {text-align:left}
-  #apuestas .section-subtitle {margin-top:6px;font-size:13px}
+  body[data-screen] #apuestas .form-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+  body[data-screen] #apuestas .form-grid > * {grid-column:1; min-width:0}
+  body[data-screen] #apuestas .public-request-actions button {width:100%}
+  body[data-screen] #apuestas .section-heading {text-align:left}
+  body[data-screen] #apuestas .section-subtitle {margin-top:6px;font-size:13px}
   body[data-screen] :is(.list-card,.stat-card,.public-pro-card) {background:white;color:#143526;border-color:#dce8e0}
   body[data-screen] :is(.leader-row,.leader-person,.stat-card,.public-pro-card) :is(b,strong,h3,small) {color:#16563e}
 }
-@media (max-width:760px) {
+@media screen {
   body[data-screen] #matchesGrid.tree {gap:20px;padding:0 7px 10px;border-radius:14px;overflow:auto}
   body[data-screen] .round {flex:1 0 calc(50% - 10px);min-width:136px}
   body[data-screen] .round h3 {font-size:12px;margin:12px 0 0}
@@ -120,7 +125,7 @@ body[data-screen] .hero-copy > .cup-tools #shareCup {max-width:62px;padding-inli
 }
 #betPage .phase-badge {display:inline-flex!important;margin-top:8px}
 #betPage .bet-accept-question {font:600 16px/1.5 system-ui}
-@media (max-width:760px), (display-mode:standalone) {
+@media screen {
   body[data-screen] main {display:flex;flex-direction:column}
   body[data-screen] #solicitar {order:2}
   body[data-screen] #solicitar .public-request-card,
