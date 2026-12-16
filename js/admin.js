@@ -4,7 +4,7 @@ import { isKnockoutStage, knockoutTies, stageDisplayName } from './knockout.js';
 import { db, auth } from './firebase.js';
 import { guardAdmin, signOut } from './auth.js';
 import { ref, get, set, update, remove, onValue } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js';
-import { esc, slug, now, timeLabel, imageFileToDataUrl } from './common.js';
+import { webLink, esc, slug, now, timeLabel, imageFileToDataUrl } from './common.js';
 
 const S={user:null,global:false,accessLoaded:false,globalListenersStarted:false,allowedTids:new Set(),tournaments:{},tid:'',isNew:false,paymentsOpen:false,teams:{},matches:{},events:{},admins:{},stageUnsub:[],moduleUnsub:[],dateFilter:'all',dateFilterAuto:true,paymentRequests:{},paymentPublic:{},paymentPayphone:{}};
 const $=s=>document.querySelector(s);
@@ -117,7 +117,7 @@ function canViewTournament(tid){return S.global||S.allowedTids.has(tid)||S.tourn
 function visibleTournamentEntries(){return Object.entries(S.tournaments).filter(([id])=>canViewTournament(id));}
 function selectFirst(){const ids=visibleTournamentEntries().map(([id])=>id);if(ids.length)selectTournament(ids[0]);else newTournament();}
 function clearSubs(){S.stageUnsub.forEach(fn=>{try{fn();}catch{}});S.stageUnsub=[];S.moduleUnsub.forEach(fn=>{try{fn();}catch{}});S.moduleUnsub=[];}
-function selectTournament(tid){if(!canViewTournament(tid))return msg('Este torneo no está asignado a tu usuario.');clearSubs();if(S.tid!==tid){S.dateFilter='all';S.dateFilterAuto=true;}S.tid=tid;S.isNew=false;setGlobalPayments(false);const t=currentTournament();if(!t)return;
+function selectTournament(tid){if(!canViewTournament(tid))return msg('Este torneo no está asignado a tu usuario.');clearSubs();if(S.tid!==tid){clearSponsor();S.dateFilter='all';S.dateFilterAuto=true;}S.tid=tid;S.isNew=false;setGlobalPayments(false);const t=currentTournament();if(!t)return;
   if(S.global){onValue(ref(db,`tournamentAdmins/${tid}`),s=>{S.admins=s.val()||{};renderAdmins();});}
   else{get(ref(db,`tournamentAdmins/${tid}/${S.user.uid}`)).then(s=>{if(s.exists())S.admins[S.user.uid]=s.val();}).catch(()=>{});}
   onValue(ref(db,`equipos/${tid}`),s=>{S.teams=s.val()||{};renderTeams();refreshMatchTeams();renderDashboard();renderPlayerTeamOptions();renderActMatches();initSelect2('#tournamentWorkspace');});onValue(ref(db,`partidos/${tid}`),async s=>{S.matches=s.val()||{};const first=stages()[0];if(first){const fixes={};Object.entries(S.matches).forEach(([id,m])=>{if(!m.stageId){fixes[`partidos/${tid}/${id}/stageId`]=first.id;fixes[`partidos/${tid}/${id}/phase`]=first.name;}});if(Object.keys(fixes).length&&isAllowed())await update(ref(db),fixes);}renderMatches();renderDashboard();renderStageOverview();});onValue(ref(db,`eventos/${tid}`),s=>{S.events=s.val()||{};});
@@ -400,26 +400,80 @@ function allowedModule(){return !!S.tid&&isAllowed();}
 function moduleEsc(v){return esc(v??'');}
 function teamNameForModule(id){return S.teams?.[id]?.name||id||'-';}
 function switchModuleTab(k){document.querySelectorAll('[data-module-tab]').forEach(b=>b.classList.toggle('active',b.dataset.moduleTab===k));document.querySelectorAll('[data-module-panel]').forEach(p=>{const a=p.dataset.modulePanel===k;p.classList.toggle('active',a);p.hidden=!a;});if(k==='actas')renderActMatches();}
-function initModules(){document.querySelectorAll('[data-module-tab]').forEach(b=>b.addEventListener('click',()=>switchModuleTab(b.dataset.moduleTab)));$('#playerForm')?.addEventListener('submit',savePlayer);$('#clearPlayer')?.addEventListener('click',clearPlayer);$('#registrationForm')?.addEventListener('submit',saveRegistration);$('#venueForm')?.addEventListener('submit',saveVenue);$('#newsForm')?.addEventListener('submit',saveNews);$('#sponsorForm')?.addEventListener('submit',saveSponsor);$('#awardForm')?.addEventListener('submit',saveAward);$('#printMatchAct')?.addEventListener('click',async()=>{const id=$('#minutesMatch')?.value||'';const m=S.matches[id];if(!m)return msg('Selecciona un partido finalizado.');const btn=$('#printMatchAct');btn.disabled=true;btn.textContent='Generando PDF...';try{await downloadMatchActPDF({tournament:currentTournament(),match:m,teams:S.teams,events:S.events?.[id]||{}});msg('Acta abierta para imprimir/guardar como PDF.');}catch(err){console.error(err);msg(err?.message||'No se pudo generar el PDF.');}finally{btn.disabled=false;btn.textContent='📄 Descargar acta PDF';}});}
-async function loadModules(){if(!S.tid)return;S.moduleUnsub.forEach(fn=>{try{fn();}catch{}});S.moduleUnsub=[];Object.keys(moduleStore).forEach(k=>S.moduleUnsub.push(onValue(moduleRef(k),snap=>{moduleStore[k]=snap.val()||{};renderModule(k);initSelect2('#tournamentWorkspace');})));renderPlayerTeamOptions();renderActMatches();initSelect2('#tournamentWorkspace');}
+async function saveContent(event, action) {
+  event.preventDefault();
+  if (!allowedModule()) return msg('No tienes permiso para modificar este torneo.');
+  const button = event.currentTarget.querySelector('button');
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    await action(event);
+  } catch (error) {
+    console.error(error);
+    msg(error.code === 'PERMISSION_DENIED'
+      ? 'No tienes permiso para guardar en este torneo.'
+      : 'No se pudo guardar. Revisa los datos y vuelve a intentarlo.');
+  } finally { button.disabled = false; }
+}
+function clearSponsor() {
+  $('#sponsorForm').reset();
+  $('#sponsorId').value = '';
+  setSelectValue('#sponsorLevel','Principal');
+  if ($('#cancelSponsor')) $('#cancelSponsor').hidden = true;
+  $('#sponsorForm button').textContent = 'Guardar patrocinador';
+}
+function initModules(){
+  $('#cancelSponsor')?.addEventListener('click',clearSponsor);
+document.querySelectorAll('[data-module-tab]').forEach(b=>b.addEventListener('click',()=>switchModuleTab(b.dataset.moduleTab)));$('#playerForm')?.addEventListener('submit',savePlayer);$('#clearPlayer')?.addEventListener('click',clearPlayer);$('#registrationForm')?.addEventListener('submit',saveRegistration);$('#venueForm')?.addEventListener('submit',event => saveContent(event,saveVenue));$('#newsForm')?.addEventListener('submit',event => saveContent(event,saveNews));$('#sponsorForm')?.addEventListener('submit',event => saveContent(event,saveSponsor));$('#awardForm')?.addEventListener('submit',event => saveContent(event,saveAward));$('#printMatchAct')?.addEventListener('click',async()=>{const id=$('#minutesMatch')?.value||'';const m=S.matches[id];if(!m)return msg('Selecciona un partido finalizado.');const btn=$('#printMatchAct');btn.disabled=true;btn.textContent='Generando PDF...';try{await downloadMatchActPDF({tournament:currentTournament(),match:m,teams:S.teams,events:S.events?.[id]||{}});msg('Acta abierta para imprimir/guardar como PDF.');}catch(err){console.error(err);msg(err?.message||'No se pudo generar el PDF.');}finally{btn.disabled=false;btn.textContent='📄 Descargar acta PDF';}});}
+async function loadModules(){if(!S.tid)return;S.moduleUnsub.forEach(fn=>{try{fn();}catch{}});S.moduleUnsub=[];Object.keys(moduleStore).forEach(k=>S.moduleUnsub.push(onValue(moduleRef(k),snap=>{moduleStore[k]=snap.val()||{};renderModule(k);initSelect2('#tournamentWorkspace');}, () => {
+  moduleStore[k] = {};
+  const box = document.getElementById(moduleConfig[k][1]);
+  if (box) box.innerHTML = '<tr><td colspan="6">No se pudo cargar esta sección. Revisa los permisos del torneo.</td></tr>';
+})));renderPlayerTeamOptions();renderActMatches();initSelect2('#tournamentWorkspace');}
 function renderPlayerTeamOptions(){const el=$('#playerTeam');if(!el)return;const current=el.value;const options=Object.entries(S.teams||{}).sort((a,b)=>String(a[1]?.name||a[0]).localeCompare(String(b[1]?.name||b[0]),'es',{sensitivity:'base'})).map(([id,t])=>`<option value="${moduleEsc(id)}">${moduleEsc(t.name||id)}</option>`).join('');el.innerHTML='<option value="">Selecciona un equipo</option>'+options;if(current&&S.teams?.[current])el.value=current;initSelect2(el.parentElement||el);}
 function renderModule(k){const box=$(`#${moduleConfig[k][1]}`);if(!box)return;const data=moduleStore[k];if(k==='jugadores')box.innerHTML=Object.entries(data).map(([id,x])=>`<tr><td><b>${moduleEsc(x.name)}</b>${x.photo?`<small class="module-muted">${moduleEsc(x.position||'')}</small>`:''}</td><td>${moduleEsc(teamNameForModule(x.teamId))}</td><td>${moduleEsc(x.number||'-')}</td><td>${moduleEsc(x.position||'-')}</td><td>${x.status==='inactive'?'Inactivo':'Activo'}</td><td><button class="small-btn edit-module" data-k="jugadores" data-id="${moduleEsc(id)}">Editar</button> <button class="small-btn danger del-module" data-k="jugadores" data-id="${moduleEsc(id)}">×</button></td></tr>`).join('')||'<tr><td colspan="6">No hay jugadores registrados.</td></tr>';
 if(k==='inscripciones')box.innerHTML=Object.entries(data).sort((a,b)=>String(b[1]?.createdAt||'').localeCompare(String(a[1]?.createdAt||''))).map(([id,x])=>`<tr><td>${moduleEsc(x.team)}</td><td>${moduleEsc(x.delegate||'-')}</td><td>${moduleEsc(x.contact||'-')}</td><td>${moduleEsc(x.email||'-')}</td><td>${x.source==='public'?'🌐 Pública':'🛠️ Manual'}</td><td><select class="registration-status" data-id="${moduleEsc(id)}"><option value="pending" ${x.status==='pending'?'selected':''}>Pendiente</option><option value="approved" ${x.status==='approved'?'selected':''}>Aprobada</option><option value="rejected" ${x.status==='rejected'?'selected':''}>Rechazada</option></select></td><td><button class="small-btn danger del-module" data-k="inscripciones" data-id="${moduleEsc(id)}">×</button></td></tr>`).join('')||'<tr><td colspan="7">No hay solicitudes.</td></tr>';
 
-if(k==='sedes')box.innerHTML=Object.entries(data).map(([id,x])=>`<tr><td><b>${moduleEsc(x.name)}</b></td><td>${moduleEsc(x.address||'-')}</td><td>${moduleEsc(x.city||'-')}</td><td>${x.mapUrl?`<a class="small-btn" href="${moduleEsc(x.mapUrl)}" target="_blank">Mapa</a>`:''} <button class="small-btn danger del-module" data-k="sedes" data-id="${moduleEsc(id)}">×</button></td></tr>`).join('')||'<tr><td colspan="4">No hay sedes.</td></tr>';
+if(k==='sedes')box.innerHTML=Object.entries(data).map(([id,x])=>`<tr><td><b>${moduleEsc(x.name)}</b></td><td>${moduleEsc(x.address||'-')}</td><td>${moduleEsc(x.city||'-')}</td><td>${x.mapUrl?`<a class="small-btn" href="${moduleEsc(webLink(x.mapUrl))}" target="_blank">Mapa</a>`:''} <button class="small-btn danger del-module" data-k="sedes" data-id="${moduleEsc(id)}">×</button></td></tr>`).join('')||'<tr><td colspan="4">No hay sedes.</td></tr>';
 if(k==='noticias')box.innerHTML=Object.entries(data).sort((a,b)=>String(b[1].date||'').localeCompare(String(a[1].date||''))).map(([id,x])=>`<tr><td>${moduleEsc(x.date||'-')}</td><td><b>${moduleEsc(x.title)}</b></td><td>${x.published!==false?'Publicada':'Borrador'}</td><td><button class="small-btn edit-module" data-k="noticias" data-id="${moduleEsc(id)}">Editar</button> <button class="small-btn danger del-module" data-k="noticias" data-id="${moduleEsc(id)}">×</button></td></tr>`).join('')||'<tr><td colspan="4">No hay noticias.</td></tr>';
-if(k==='patrocinadores')box.innerHTML=Object.entries(data).map(([id,x])=>`<tr><td>${x.logo?`<img class="module-logo" src="${moduleEsc(x.logo)}" alt="">`:'🤝'}</td><td><b>${moduleEsc(x.name)}</b></td><td>${moduleEsc(x.level||'-')}</td><td>${x.url?`<a class="small-btn" href="${moduleEsc(x.url)}" target="_blank">Web</a>`:''} <button class="small-btn danger del-module" data-k="patrocinadores" data-id="${moduleEsc(id)}">×</button></td></tr>`).join('')||'<tr><td colspan="4">No hay patrocinadores.</td></tr>';
+if(k==='patrocinadores')box.innerHTML=Object.entries(data).map(([id,x])=>`<tr><td>${x.logo?`<img class="module-logo" src="${moduleEsc(webLink(x.logo))}" alt="">`:'🤝'}</td><td><b>${moduleEsc(x.name)}</b></td><td>${moduleEsc(x.level||'-')}</td><td>${x.url?`<a class="small-btn" href="${moduleEsc(webLink(x.url))}" target="_blank">Web</a>`:''} <button class="small-btn edit-module" data-k="patrocinadores" data-id="${moduleEsc(id)}">Editar</button> <button class="small-btn danger del-module" data-k="patrocinadores" data-id="${moduleEsc(id)}">×</button></td></tr>`).join('')||'<tr><td colspan="4">No hay patrocinadores.</td></tr>';
 if(k==='premios')box.innerHTML=Object.entries(data).map(([id,x])=>`<tr><td>${moduleEsc(x.name)}</td><td><b>${moduleEsc(x.winner)}</b></td><td>${moduleEsc(x.team||'-')}</td><td><button class="small-btn danger del-module" data-k="premios" data-id="${moduleEsc(id)}">×</button></td></tr>`).join('')||'<tr><td colspan="4">No hay premios.</td></tr>';
 box.querySelectorAll('.del-module').forEach(b=>b.addEventListener('click',async()=>{if(!allowedModule()||!confirm('¿Eliminar este registro?'))return;await remove(ref(db,`${b.dataset.k}/${S.tid}/${b.dataset.id}`));}));box.querySelectorAll('.edit-module').forEach(b=>b.addEventListener('click',()=>editModule(b.dataset.k,b.dataset.id)));box.querySelectorAll('.registration-status').forEach(sel=>sel.addEventListener('change',()=>update(ref(db,`${sel.dataset.k||'inscripciones'}/${S.tid}/${sel.dataset.id}`),{status:sel.value,updatedAt:now()})));
 }
 function editModule(k,id){const x=moduleStore[k]?.[id];if(!x)return;if(k==='jugadores'){['playerTeam','playerName','playerNumber','playerPosition','playerPhoto','playerStatus'].forEach((id,i)=>{});$('#playerId').value=id;$('#playerTeam').value=x.teamId||'';$('#playerName').value=x.name||'';$('#playerNumber').value=x.number||'';$('#playerPosition').value=x.position||'Arquero';$('#playerPhoto').value=x.photo||'';$('#playerCaptain').checked=!!x.captain;$('#playerStatus').value=x.status||'active';}
+if(k==='patrocinadores'){
+  if ($('#cancelSponsor')) $('#cancelSponsor').hidden=false;
+  $('#sponsorForm button').textContent='Actualizar patrocinador';
+  $('#sponsorId').value=id;
+  $('#sponsorName').value=x.name;
+  setSelectValue('#sponsorLevel',x.level||'Principal');
+  $('#sponsorLogo').value=x.logo||'';
+  $('#sponsorUrl').value=x.url||'';
+  $('#sponsorName').focus();
+}
 if(k==='noticias'){$('#newsId').value=id;$('#newsTitle').value=x.title||'';$('#newsDate').value=x.date||'';$('#newsBody').value=x.body||'';$('#newsImage').value=x.image||'';$('#newsPublished').value=String(x.published!==false);}}
 function clearPlayer(){$('#playerId').value='';$('#playerForm')?.reset();renderPlayerTeamOptions();}
 async function savePlayer(e){e.preventDefault();if(!allowedModule())return msg('No tienes permisos para este torneo.');const id=$('#playerId').value||key('jugador');await set(ref(db,`jugadores/${S.tid}/${id}`),{id,teamId:$('#playerTeam').value,name:$('#playerName').value.trim(),number:Number($('#playerNumber').value||0),position:$('#playerPosition').value,photo:$('#playerPhoto').value.trim(),captain:!!$('#playerCaptain').checked,status:$('#playerStatus').value,updatedAt:now()});clearPlayer();msg('Jugador guardado.');}
 async function saveRegistration(e){e.preventDefault();if(!allowedModule())return;const id=$('#registrationId').value||key('inscripcion');await set(ref(db,`inscripciones/${S.tid}/${id}`),{id,team:$('#registrationTeam').value.trim(),delegate:$('#registrationDelegate').value.trim(),contact:$('#registrationContact').value.trim(),email:$('#registrationEmail').value.trim(),notes:$('#registrationNotes').value.trim(),status:'pending',createdAt:now()});e.target.reset();msg('Inscripción registrada como pendiente.');}
 async function saveVenue(e){e.preventDefault();if(!allowedModule())return;const id=$('#venueId').value||key('sede');await set(ref(db,`sedes/${S.tid}/${id}`),{id,name:$('#venueName').value.trim(),address:$('#venueAddress').value.trim(),city:$('#venueCity').value.trim(),mapUrl:$('#venueMap').value.trim(),description:$('#venueDescription').value.trim(),updatedAt:now()});e.target.reset();msg('Sede guardada.');}
 async function saveNews(e){e.preventDefault();if(!allowedModule())return;const id=$('#newsId').value||key('noticia');await set(ref(db,`noticias/${S.tid}/${id}`),{id,title:$('#newsTitle').value.trim(),date:$('#newsDate').value||new Date().toISOString().slice(0,10),body:$('#newsBody').value.trim(),image:$('#newsImage').value.trim(),published:$('#newsPublished').value==='true',updatedAt:now()});e.target.reset();msg('Noticia guardada.');}
-async function saveSponsor(e){e.preventDefault();if(!allowedModule())return;const id=$('#sponsorId').value||key('patrocinador');await set(ref(db,`patrocinadores/${S.tid}/${id}`),{id,name:$('#sponsorName').value.trim(),level:$('#sponsorLevel').value,logo:$('#sponsorLogo').value.trim(),url:$('#sponsorUrl').value.trim(),updatedAt:now()});e.target.reset();msg('Patrocinador guardado.');}
+async function saveSponsor(e) {
+  const tid = S.tid;
+  const id = $('#sponsorId').value || key('patrocinador');
+  const name = $('#sponsorName').value.trim();
+  const logo = $('#sponsorLogo').value.trim();
+  const url = $('#sponsorUrl').value.trim();
+  if (!name) return msg('Escribe el nombre del patrocinador.');
+  if ((logo && !webLink(logo)) || (url && !webLink(url))) {
+    return msg('Revisa los enlaces del logo y la página web.');
+  }
+  await set(ref(db, 'patrocinadores/' + tid + '/' + id), {
+    id, name, level: $('#sponsorLevel').value, logo: webLink(logo), url: webLink(url), updatedAt: now()
+  });
+  if (S.tid !== tid) return;
+  clearSponsor();
+  msg('Patrocinador guardado.');
+}
 async function saveAward(e){e.preventDefault();if(!allowedModule())return;const id=$('#awardId').value||key('premio');await set(ref(db,`premios/${S.tid}/${id}`),{id,name:$('#awardName').value.trim(),winner:$('#awardWinner').value.trim(),team:$('#awardTeam').value.trim(),season:$('#awardSeason').value.trim(),description:$('#awardDescription').value.trim(),updatedAt:now()});e.target.reset();msg('Premio guardado.');}
 function renderActMatches(){const el=$('#minutesMatch');if(!el)return;const arr=Object.entries(S.matches||{}).filter(([,m])=>String(m.status||'').toLowerCase()==='finalizado');el.innerHTML=arr.map(([id,m])=>`<option value="${moduleEsc(id)}">${moduleEsc(teamNameForModule(m.local))} ${Number(m.homeScore||0)} - ${Number(m.awayScore||0)} ${moduleEsc(teamNameForModule(m.visitor))} · ${moduleEsc(m.dateValue||m.roundLabel||'')}</option>`).join('')||'<option value="">No hay partidos finalizados</option>';}
 function printMatchAct(){

@@ -6,3 +6,12 @@ export function timeLabel(v){ if(!v) return 'POR DEFINIR'; if(/^\d{1,2}:\d{2}$/.
 export const now = () => new Date().toISOString();
 
 export function imageFileToDataUrl(file,maxSize=512,quality=.82){return new Promise((resolve,reject)=>{if(!file)return resolve('');if(!file.type.startsWith('image/'))return reject(new Error('El archivo no es una imagen.'));const reader=new FileReader();reader.onerror=()=>reject(reader.error||new Error('No se pudo leer la imagen.'));reader.onload=()=>{const img=new Image();img.onload=()=>{const scale=Math.min(1,maxSize/Math.max(img.width,img.height));const w=Math.max(1,Math.round(img.width*scale)),h=Math.max(1,Math.round(img.height*scale));const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');ctx.drawImage(img,0,0,w,h);resolve(c.toDataURL('image/webp',quality));};img.onerror=()=>reject(new Error('No se pudo procesar la imagen.'));img.src=reader.result;};reader.readAsDataURL(file);});}
+
+export function webLink(value) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  try {
+    const link = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : 'https://' + text);
+    return ['http:', 'https:'].includes(link.protocol) && link.hostname.includes('.') ? link.href : '';
+  } catch { return ''; }
+}

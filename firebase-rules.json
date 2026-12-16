@@ -149,6 +149,45 @@
         "tournamentId"
       ],
       ".read": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && (root.child('globalAdmins').child(auth.uid).val() == true || (query.orderByChild == 'uid' && query.equalTo == auth.uid))"
+    },
+    "patrocinadores": {
+      "$tid": {
+        ".read": "(auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && (root.child('globalAdmins').child(auth.uid).val() == true || root.child('tournaments').child($tid).child('ownerUid').val() == auth.uid || root.child('tournamentAdmins').child($tid).child(auth.uid).exists())) || (root.child('tournaments').child($tid).child('public').val() != false && (root.child('tournaments').child($tid).child('status').val() == 'active' || root.child('tournaments').child($tid).child('status').val() == 'finished') && (!root.child('tournaments').child($tid).child('ownerUid').exists() || root.child('tournaments').child($tid).child('paymentStatus').val() == 'paid'))",
+        "$id": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && (root.child('globalAdmins').child(auth.uid).val() == true || root.child('tournaments').child($tid).child('ownerUid').val() == auth.uid || root.child('tournamentAdmins').child($tid).child(auth.uid).exists()) && root.child('tournaments').child($tid).exists()",
+          ".validate": "newData.child('id').val() == $id && newData.child('name').isString() && newData.child('name').val().length > 0"
+        }
+      }
+    },
+    "noticias": {
+      "$tid": {
+        ".read": "(auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && (root.child('globalAdmins').child(auth.uid).val() == true || root.child('tournaments').child($tid).child('ownerUid').val() == auth.uid || root.child('tournamentAdmins').child($tid).child(auth.uid).exists())) || (root.child('tournaments').child($tid).child('public').val() != false && (root.child('tournaments').child($tid).child('status').val() == 'active' || root.child('tournaments').child($tid).child('status').val() == 'finished') && (!root.child('tournaments').child($tid).child('ownerUid').exists() || root.child('tournaments').child($tid).child('paymentStatus').val() == 'paid') && query.orderByChild == 'published' && query.equalTo == true)",
+        ".indexOn": [
+          "published"
+        ],
+        "$id": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && (root.child('globalAdmins').child(auth.uid).val() == true || root.child('tournaments').child($tid).child('ownerUid').val() == auth.uid || root.child('tournamentAdmins').child($tid).child(auth.uid).exists()) && root.child('tournaments').child($tid).exists()",
+          ".validate": "newData.child('id').val() == $id && newData.child('title').isString() && newData.child('title').val().length > 0 && newData.child('published').isBoolean()"
+        }
+      }
+    },
+    "sedes": {
+      "$tid": {
+        ".read": "(auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && (root.child('globalAdmins').child(auth.uid).val() == true || root.child('tournaments').child($tid).child('ownerUid').val() == auth.uid || root.child('tournamentAdmins').child($tid).child(auth.uid).exists())) || (root.child('tournaments').child($tid).child('public').val() != false && (root.child('tournaments').child($tid).child('status').val() == 'active' || root.child('tournaments').child($tid).child('status').val() == 'finished') && (!root.child('tournaments').child($tid).child('ownerUid').exists() || root.child('tournaments').child($tid).child('paymentStatus').val() == 'paid'))",
+        "$id": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && (root.child('globalAdmins').child(auth.uid).val() == true || root.child('tournaments').child($tid).child('ownerUid').val() == auth.uid || root.child('tournamentAdmins').child($tid).child(auth.uid).exists()) && root.child('tournaments').child($tid).exists()",
+          ".validate": "newData.child('id').val() == $id && newData.child('name').isString() && newData.child('name').val().length > 0"
+        }
+      }
+    },
+    "premios": {
+      "$tid": {
+        ".read": "(auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && (root.child('globalAdmins').child(auth.uid).val() == true || root.child('tournaments').child($tid).child('ownerUid').val() == auth.uid || root.child('tournamentAdmins').child($tid).child(auth.uid).exists())) || (root.child('tournaments').child($tid).child('public').val() != false && (root.child('tournaments').child($tid).child('status').val() == 'active' || root.child('tournaments').child($tid).child('status').val() == 'finished') && (!root.child('tournaments').child($tid).child('ownerUid').exists() || root.child('tournaments').child($tid).child('paymentStatus').val() == 'paid'))",
+        "$id": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && (root.child('globalAdmins').child(auth.uid).val() == true || root.child('tournaments').child($tid).child('ownerUid').val() == auth.uid || root.child('tournamentAdmins').child($tid).child(auth.uid).exists()) && root.child('tournaments').child($tid).exists()",
+          ".validate": "newData.child('id').val() == $id && newData.child('name').isString() && newData.child('name').val().length > 0"
+        }
+      }
     }
   }
 }

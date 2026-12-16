@@ -5,8 +5,8 @@ import { downloadMatchActPDF } from './acta.js';
 import { isKnockoutStage, knockoutTies, stageDisplayName } from './knockout.js';
 import { betSession, betDb, watchHistory } from './private-bets.js';
 import { db } from './firebase.js';
-import { ref, onValue, set } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js';
-import { esc, timeLabel, dateLabel, normalize } from './common.js';
+import { ref, onValue, set, query, orderByChild, equalTo } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js';
+import { webLink, esc, timeLabel, dateLabel, normalize } from './common.js';
 const state={tournaments:{},tid:new URLSearchParams(location.search).get('t')||'',teams:{},matches:{},events:{},players:{},news:{},sponsors:{},venues:{},awards:{},unsub:[],phaseId:'',manualPhaseTournamentId:'',dateFilter:'all',dateFilterAuto:true,eventsReady:false,seenEvents:new Set(),liveTimer:null,selectedMatchId:null,selectedTeamId:null};
 
 function normalizePublicUrl(){const params=new URLSearchParams(location.search);const tid=params.get('t');if(location.pathname.endsWith('/index.html')){const q=tid?`?t=${encodeURIComponent(tid)}`:'';history.replaceState({},'',`./${q}`);}}
@@ -64,6 +64,28 @@ $('#phaseSelector')?.addEventListener('change', event => {
 });
 function publicTournaments(){return Object.entries(state.tournaments).filter(([,t])=>{if(!t||t.public===false||t.status==='archived')return false;/* Los torneos creados por organizadores solo son públicos después del pago. Los torneos legacy/global sin ownerUid conservan su publicación normal. */return t.ownerUid ? (['active','finished'].includes(t.status)&&t.paymentStatus==='paid') : ['active','finished'].includes(t.status);}).sort((a,b)=>String(a[1].name||a[0]).localeCompare(String(b[1].name||b[0]),'es'));}
 onValue(ref(db,'tournaments'),snap=>{state.tournaments=snap.val()||{};renderCatalog();loadSelected();});
+function watchTournamentContent() {
+  const modules = [
+    ['noticias','news','#publicNews'], ['patrocinadores','sponsors','#publicSponsors'],
+    ['sedes','venues','#publicVenues'], ['premios','awards','#publicAwards']
+  ];
+  const errors = new Set();
+  for (const [,key] of modules) state[key] = {};
+  renderProPublic();
+  for (const [path,key,selector] of modules) {
+    const source = ref(db, path + '/' + state.tid);
+    const visible = path === 'noticias' ? query(source, orderByChild('published'), equalTo(true)) : source;
+    function refresh(data) {
+      state[key] = data;
+      renderProPublic();
+      for (const id of errors) $(id).textContent = 'No se pudo cargar esta sección.';
+    }
+    state.unsub.push(onValue(visible, snap => refresh(snap.val() || {}), () => {
+      errors.add(selector);
+      refresh({});
+    }));
+  }
+}
 function loadSelected(){
   const requests = $('#solicitar');
   requests.setAttribute('data-closed', '');
@@ -80,7 +102,7 @@ function loadSelected(){
     $('#recentBets').replaceChildren();
     $('#betWhatsapp').hidden = true;
   }
-  state.eventsReady=false;state.seenEvents.clear();if(state.liveTimer){clearInterval(state.liveTimer);state.liveTimer=null;}state.unsub.forEach(fn=>{try{fn();}catch{}});state.unsub=[];const list=publicTournaments();if(!list.length){$('#featured').innerHTML='<div class="empty">Todavía no hay torneos publicados.</div>';$('#matchesGrid').innerHTML='';$('#phaseSelector').replaceChildren();$('#phaseSelector').disabled=true;$('#dateFilters').replaceChildren();$('#standings').innerHTML='';$('#stats').innerHTML='';$('#scorers').innerHTML='';$('#discipline').innerHTML='';return;}const allowed=state.tid&&list.some(([id])=>id===state.tid);if(!allowed){state.tid=list[0][0];state.manualPhaseTournamentId='';state.matches={};}const t=state.tournaments[state.tid];renderTournamentPicker();document.title=`${t.name||'Torneo'} ${t.season||''}`.trim();state.unsub.push(onValue(ref(db,`equipos/${state.tid}`),s=>{state.teams=s.val()||{};teamsReady=true;updateRegistration();renderAll();}));state.unsub.push(onValue(ref(db,`partidos/${state.tid}`),s=>{state.matches=s.val()||{};matchesReady=true;updateRegistration();renderAll();}));state.unsub.push(onValue(ref(db,`jugadores/${state.tid}`),s=>{state.players=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`noticias/${state.tid}`),s=>{state.news=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`patrocinadores/${state.tid}`),s=>{state.sponsors=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`sedes/${state.tid}`),s=>{state.venues=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`premios/${state.tid}`),s=>{state.awards=s.val()||{};renderProPublic();}));state.unsub.push(onValue(ref(db,`eventos/${state.tid}`),s=>{const next=s.val()||{}; if(!state.eventsReady){state.events=next;state.eventsReady=true;Object.entries(next).forEach(([mid,evs])=>Object.keys(evs||{}).forEach(eid=>state.seenEvents.add(`${mid}/${eid}`)));renderAll();return;} state.events=next;renderAll();detectNewEvents(next); })); startLiveClock();}
+  state.eventsReady=false;state.seenEvents.clear();if(state.liveTimer){clearInterval(state.liveTimer);state.liveTimer=null;}state.unsub.forEach(fn=>{try{fn();}catch{}});state.unsub=[];const list=publicTournaments();if(!list.length){$('#featured').innerHTML='<div class="empty">Todavía no hay torneos publicados.</div>';$('#matchesGrid').innerHTML='';$('#phaseSelector').replaceChildren();$('#phaseSelector').disabled=true;$('#dateFilters').replaceChildren();$('#standings').innerHTML='';$('#stats').innerHTML='';$('#scorers').innerHTML='';$('#discipline').innerHTML='';return;}const allowed=state.tid&&list.some(([id])=>id===state.tid);if(!allowed){state.tid=list[0][0];state.manualPhaseTournamentId='';state.matches={};}const t=state.tournaments[state.tid];renderTournamentPicker();document.title=`${t.name||'Torneo'} ${t.season||''}`.trim();state.unsub.push(onValue(ref(db,`equipos/${state.tid}`),s=>{state.teams=s.val()||{};teamsReady=true;updateRegistration();renderAll();}));state.unsub.push(onValue(ref(db,`partidos/${state.tid}`),s=>{state.matches=s.val()||{};matchesReady=true;updateRegistration();renderAll();}));state.unsub.push(onValue(ref(db,`jugadores/${state.tid}`),s=>{state.players=s.val()||{};renderProPublic();}));watchTournamentContent();state.unsub.push(onValue(ref(db,`eventos/${state.tid}`),s=>{const next=s.val()||{}; if(!state.eventsReady){state.events=next;state.eventsReady=true;Object.entries(next).forEach(([mid,evs])=>Object.keys(evs||{}).forEach(eid=>state.seenEvents.add(`${mid}/${eid}`)));renderAll();return;} state.events=next;renderAll();detectNewEvents(next); })); startLiveClock();}
 function selectPublicTournament(tid){
   tid=String(tid||'');
   const list=publicTournaments();
@@ -575,12 +597,12 @@ function renderStats(){let goals=0,yellow=0,red=0,played=0;const players={};for(
 function renderFormat(t){const f=t.format||{};const list=Array.isArray(f.stages)?f.stages:[];$('#formatInfo').innerHTML=`<div><span class="kicker">FORMATO DEL TORNEO</span><h2>${esc(t.name||'Torneo')}</h2><p>${esc(t.description||'Formato configurable por torneo.')}</p></div><div class="format-list">${list.length?list.map((s,i)=>`<div class="format-step"><b>${i+1}. ${esc(s.name||'Fase')}</b><span>${s.type==='round_robin'?'Liga / grupos':s.type==='final'?'Final':'Eliminatoria'} · ${s.matchMode==='home_away'?'Ida y vuelta':'Partido único'}${s.qualifiersPerGroup?` · ${s.qualifiersPerGroup} clasificados/grupo`:''}</span></div>`).join(''):'<div class="format-step"><b>Formato aún no publicado</b><span>El administrador puede configurarlo.</span></div>'}</div>`;}
 
 function renderProPublic(){
- const news=Object.values(state.news||{}).filter(x=>x&&x.published!==false).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,5);const awards=Object.values(state.awards||{}).slice(0,6);const sponsors=Object.values(state.sponsors||{}).slice(0,8);const venues=Object.values(state.venues||{}).slice(0,6);
+ const news=Object.values(state.news||{}).filter(x=>x&&x.published!==false).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,5);const awards=Object.values(state.awards||{}).slice(0,6);const sponsors=Object.values(state.sponsors||{});const venues=Object.values(state.venues||{}).slice(0,6);
  const n=$('#publicNews'),a=$('#publicAwards'),sp=$('#publicSponsors'),v=$('#publicVenues');
  if(n)n.innerHTML=news.length?news.map(x=>`<article class="public-news"><small>${esc(x.date||'')}</small><b>${esc(x.title||'')}</b><p>${esc(x.body||'').slice(0,180)}${String(x.body||'').length>180?'…':''}</p></article>`).join(''):'<div class="empty-mini">No hay noticias publicadas.</div>';
  if(a)a.innerHTML=awards.length?awards.map(x=>`<div class="public-row"><span>🏅</span><div><b>${esc(x.name||'')}</b><small>${esc(x.winner||'')}${x.team?' · '+esc(teamName(x.team)):''}</small></div></div>`).join(''):'<div class="empty-mini">Premios aún no definidos.</div>';
- if(sp)sp.innerHTML=sponsors.length?sponsors.map(x=>`<a class="sponsor-chip" href="${esc(x.url||'#')}" target="_blank" rel="noopener">${x.logo?`<img src="${esc(x.logo)}" alt="">`:'🤝'}<span><b>${esc(x.name||'')}</b><small>${esc(x.level||'')}</small></span></a>`).join(''):'<div class="empty-mini">Sin patrocinadores.</div>';
- if(v)v.innerHTML=venues.length?venues.map(x=>`<div class="public-row"><span>🏟️</span><div><b>${esc(x.name||'')}</b><small>${esc([x.address,x.city].filter(Boolean).join(' · '))}</small></div>${x.mapUrl?`<a href="${esc(x.mapUrl)}" target="_blank" rel="noopener">Mapa</a>`:''}</div>`).join(''):'<div class="empty-mini">No hay sedes registradas.</div>';
+ if(sp)sp.innerHTML=sponsors.length?sponsors.map(x=>`<a class="sponsor-chip" href="${esc(webLink(x.url)||'#')}" target="_blank" rel="noopener">${x.logo?`<img src="${esc(webLink(x.logo))}" alt="">`:'🤝'}<span><b>${esc(x.name||'')}</b><small>${esc(x.level||'')}</small></span></a>`).join(''):'<div class="empty-mini">Sin patrocinadores.</div>';
+ if(v)v.innerHTML=venues.length?venues.map(x=>`<div class="public-row"><span>🏟️</span><div><b>${esc(x.name||'')}</b><small>${esc([x.address,x.city].filter(Boolean).join(' · '))}</small></div>${x.mapUrl?`<a href="${esc(webLink(x.mapUrl))}" target="_blank" rel="noopener">Mapa</a>`:''}</div>`).join(''):'<div class="empty-mini">No hay sedes registradas.</div>';
 }
 
 
