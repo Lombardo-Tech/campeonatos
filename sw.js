@@ -1,12 +1,39 @@
-const CACHE = 'campeonatos-v96';
-const ASSETS = ['index.html','inicio.html','registro.html','cuenta.html','crear-torneo.html','pago.html','css/style.css','js/firebase.js','js/saas.js','js/locations.js','manifest.webmanifest','img/favicon-192.png','img/favicon-512.png'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET') return;
-  const url=new URL(e.request.url);
-  if(url.protocol!=='http:'&&url.protocol!=='https:') return;
-  const isAppAsset=url.origin===self.location.origin && (url.pathname.endsWith('.js')||url.pathname.endsWith('.css')||url.pathname.endsWith('.html'));
-  if(isAppAsset){e.respondWith(fetch(e.request,{cache:'no-store'}).then(response=>{if(response&&response.ok){const copy=response.clone();caches.open(CACHE).then(c=>c.put(e.request,copy).catch(()=>{}));}return response;}).catch(()=>caches.match(e.request)));return;}
-  e.respondWith(caches.match(e.request).then(cached=>cached||fetch(e.request).then(response=>{if(response&&response.status===200){const copy=response.clone();caches.open(CACHE).then(c=>c.put(e.request,copy).catch(()=>{}));}return response;}).catch(()=>caches.match('inicio.html'))));
+const CACHE = 'campeonatos-pwa-1';
+const assets = [
+  './', 'index.html', 'inicio.html', 'registro.html', 'cuenta.html', 'crear-torneo.html',
+  'pago.html', 'css/style.css', 'css/cup.css', 'js/install.js', 'js/qrcode.js',
+  'js/public.js', 'js/bracket.js', 'js/knockout.js', 'js/common.js', 'js/acta.js',
+  'js/firebase.js', 'js/saas.js', 'js/locations.js', 'manifest.webmanifest',
+  'img/favicon-192.png', 'img/favicon-512.png', 'offline.html'
+];
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(assets)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key.startsWith('campeonatos-') && key !== CACHE) await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return;
+  const navigation = request.mode === 'navigate';
+  const path = url.href.slice(self.registration.scope.length).split('?')[0] || './';
+  if (!navigation && !assets.includes(path)) return;
+  event.respondWith((async () => {
+    try {
+      const response = await fetch(request, {cache:'no-cache'});
+      if (!navigation && response.ok) {
+        const cache = await caches.open(CACHE);
+        await cache.put(path, response.clone()).catch(() => {});
+      }
+      return response;
+    } catch {
+      return await caches.match(navigation ? 'offline.html' : path) || Response.error();
+    }
+  })());
 });

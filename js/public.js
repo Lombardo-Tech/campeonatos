@@ -63,6 +63,7 @@ function renderTournamentPicker(filter=''){
   const search=$('#tournamentPickerSearch');
   if(!picker||!button||!options)return;
   const selected=list.find(([id])=>String(id)===String(state.tid)) || list[0];
+  picker.dataset.tournament = selected?.[0] || '';
   if(selected && String(selected[0])!==String(state.tid)) state.tid=selected[0];
   if(selected){
     const [id,t]=selected;

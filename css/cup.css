@@ -127,3 +127,51 @@
   #matchesGrid.tree .club {font-size:10px}
   #matchesGrid.tree .kickoff {font-size:9px}
 }
+
+.cup-tools {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:12px;
+}
+.cup-tools :is(button,a), #sendCup {
+  display:grid;
+  place-items:center;
+  min-height:44px;
+  padding:9px 13px;
+  border:1px solid #bed5c9;
+  border-radius:11px;
+  background:white;
+  color:#095239;
+  font:600 14px system-ui;
+  cursor:pointer;
+  flex:1 0 auto;
+}
+#installApp, #sendCup {background:#096443;color:white;border-color:#096443}
+#sendCup {width:100%;margin-top:10px}
+#cupDialog {
+  padding:24px;
+  width:min(400px,94vw);
+  border:0;
+  border-radius:22px;
+  background:white;
+  color:#123e2d;
+  box-shadow:0 15px 60px #071c1240;
+}
+#cupDialog::backdrop {background:#061f19a6}
+#cupDialog form button {
+  float:right;
+  border:0;
+  background:#edf5f1;
+  color:#135739;
+  width:36px;
+  height:36px;
+  font-size:23px;
+  border-radius:50%;
+  cursor:pointer;
+}
+#cupDialog h2 {font-size:21px;margin:4px 42px 16px 0;letter-spacing:-.5px}
+#cupDialog p {color:#28483a;line-height:1.55}
+#qrPanel canvas {display:block;width:min(100%,32vh,300px);margin:auto}
+#qrPanel input {background:#f3f7f5;color:#254c3b;width:100%;border:1px solid #d8e6de;font-size:14px;padding:10px;border-radius:8px}
+#qrPanel [role=status]:not(:empty) {margin-top:12px;font-size:14px}

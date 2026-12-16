@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campeonatos · Sin conexión</title>
+<style>
+body {margin:0;min-height:100vh;display:grid;place-items:center;background:#095239;color:white;font:16px system-ui}
+main {padding:24px;text-align:center}
+button {border:0;border-radius:12px;padding:14px 24px;background:#b5ef58;color:#123e2d;font:bold 16px system-ui}
+</style>
+<main>
+  <h1>Campeonatos</h1>
+  <p>Necesitas conexión para consultar los resultados en vivo.</p>
+  <button onclick="location.reload()">Volver a intentar</button>
+</main>
+<script>window.addEventListener('online', () => location.reload());</script>
+</html>

@@ -9,6 +9,8 @@ for (const file of ['public', 'bracket', 'common', 'knockout', 'firebase', 'acta
 }
 const html = await readFile('../index.html', 'utf8');
 const app = html.replace('<body class="public-page">', '<body class="public-page mobile-app">')
+  .replace('<script defer src="js/install.js"></script>', '')
+  .replace('<link rel="manifest" href="manifest.webmanifest">', '')
   .replace(/<nav>.*?<\/nav>/, '')
   .replace(/<footer>.*?<\/footer>/, '')
   .replace(/<script>if\('serviceWorker'.*?<\/script>/, '<script src="tabs.js"></script>');
