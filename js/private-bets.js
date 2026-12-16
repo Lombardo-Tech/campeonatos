@@ -3,7 +3,9 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.1.0/firebas
 import { signInAnonymously, getAuth } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js';
 import { getDatabase, ref, onValue, query, orderByChild, equalTo } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js';
 import { esc } from './common.js';
-import { canPropose } from './matchday.js';
+import { canPropose, setServerOffset } from './matchday.js';
+
+onValue(ref(db, '.info/serverTimeOffset'), snap => setServerOffset(snap.val()));
 
 // Keep the anonymous session separate from tournament administration.
 const guestApp = initializeApp(db.app.options, 'invitaciones');
@@ -60,7 +62,7 @@ export function watchHistory(tid, user, getMatch, hideShare) {
       const result = outcome(bet, getMatch(bet.matchId), user);
       if (result !== 'Pendiente') hideShare(bet.id, result);
       const href = 'apuesta.html?t=' + encodeURIComponent(tid) + '&id=' + encodeURIComponent(bet.id);
-      return '<a href="' + href + '"><span>' + esc(bet.localName) + ' vs ' + esc(bet.visitorName) +
+      return '<a href="' + href + '"><span>' + (bet.amount === 0 ? 'Prueba · ' : '') + esc(bet.localName) + ' vs ' + esc(bet.visitorName) +
         ' · ' + (mine ? 'Para ' + esc(bet.opponent) : 'De ' + esc(bet.bettor)) +
         '</span><strong data-status="' + result.toLowerCase() + '">' + result + '</strong></a>';
     }).join('') : '';

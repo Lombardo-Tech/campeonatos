@@ -9,9 +9,17 @@ import { esc, timeLabel, dateLabel, normalize } from './common.js';
 const state={tournaments:{},tid:new URLSearchParams(location.search).get('t')||'',teams:{},matches:{},events:{},players:{},news:{},sponsors:{},venues:{},awards:{},unsub:[],phaseId:'',manualPhaseTournamentId:'',dateFilter:'all',dateFilterAuto:true,eventsReady:false,seenEvents:new Set(),liveTimer:null,selectedMatchId:null,selectedTeamId:null};
 
 function normalizePublicUrl(){const params=new URLSearchParams(location.search);const tid=params.get('t');if(location.pathname.endsWith('/index.html')){const q=tid?`?t=${encodeURIComponent(tid)}`:'';history.replaceState({},'',`./${q}`);}}
+const testInvite = new URLSearchParams(location.search).get('prueba') === '1';
 normalizePublicUrl();
 const $=s=>document.querySelector(s);
 setupScreens();
+if (testInvite) {
+  const amount = $('#betAmount');
+  amount.min = amount.defaultValue = '0';
+  amount.readOnly = true;
+  $('#apuestas h2').textContent = 'Prueba sin dinero';
+  $('#apuestas .section-subtitle').textContent = 'Elige un equipo, escribe los dos nombres y comparte el enlace por WhatsApp. La prueba es de $0 y no implica ningún pago.';
+}
 $('#featured').addEventListener('click', event => {
   if (event.target.closest('.challenge')) {
     $('#betMatch').value = $('#featured [data-featured-match]').dataset.featuredMatch;
@@ -78,7 +86,7 @@ function selectPublicTournament(tid){
   $('#publicBetForm').reset();
   state.tid=tid;
   state.dateFilter='all'; state.dateFilterAuto=true;
-  history.replaceState({},'',`./?t=${encodeURIComponent(tid)}${location.hash}`);
+  history.replaceState({},'',`./?t=${encodeURIComponent(tid)}${testInvite ? '&prueba=1' : ''}${location.hash}`);
   renderTournamentPicker();
   closeTournamentPicker();
   loadSelected();
@@ -158,7 +166,14 @@ function liveMinuteLabel(m){
   return `${Math.min(n,threshold+added)}'`;
 }
 function liveStateLabel(m){const st=String(m?.status||'').toLowerCase();return st==='descanso'?'⏸ DESCANSO':st==='en juego'?'● EN JUEGO':st==='finalizado'?'● FINALIZADO':'PRÓXIMA FECHA';}
-function startLiveClock(){if(state.liveTimer)clearInterval(state.liveTimer);state.liveTimer=setInterval(()=>{if(!state.tid)return;const live=Object.values(state.matches).some(m=>['en juego','descanso'].includes(String(m.status||'').toLowerCase()));if(live){document.querySelectorAll('[data-live-minute]').forEach(el=>{const m=state.matches[el.dataset.matchId];if(m)el.textContent=liveMinuteLabel(m);});}},1000);}
+function startLiveClock(){if(state.liveTimer)clearInterval(state.liveTimer);state.liveTimer=setInterval(()=>{if(!state.tid)return;
+  const open = Object.values(state.matches).filter(canPropose).length;
+  if (open !== state.openCount) {
+    state.openCount = open;
+    renderFeatured(state.tournaments[state.tid] || {});
+    renderBetting();
+  }
+  const live=Object.values(state.matches).some(m=>['en juego','descanso'].includes(String(m.status||'').toLowerCase()));if(live){document.querySelectorAll('[data-live-minute]').forEach(el=>{const m=state.matches[el.dataset.matchId];if(m)el.textContent=liveMinuteLabel(m);});}},1000);}
 function renderFeatured(t){
   const games=Object.entries(state.matches).map(([id,m])=>({id,...m})).sort((a,b)=>String(a.dateValue||'9999').localeCompare(String(b.dateValue||'9999'))||String(a.time||'').localeCompare(String(b.time||'')));
   const live=games.find(m=>['en juego','descanso'].includes(String(m.status||'').toLowerCase()));
@@ -258,7 +273,7 @@ function renderBetting(){
     return `<option value="${esc(m.id)}">${esc(teamName(m.local))} vs ${esc(teamName(m.visitor))} · ${esc(dateName(m))}</option>`;
   }).join('');
   if(rows.some(m=>m.id===previousMatch))matchSelect.value=previousMatch;
-  if (!rows.length) matchSelect.options[0].textContent = 'Sin partidos disponibles';
+  if (!rows.length) matchSelect.options[0].textContent = 'Sin partidos abiertos para apostar';
   if (rows.length === 1) matchSelect.value = rows[0].id;
   updateBetTeams(previousMatch === matchSelect.value ? previousTeam : "");
 }
@@ -293,11 +308,11 @@ function updateBetSummary(){
 async function submitPublicBet(e){
   e.preventDefault();
   const form=e.currentTarget,msg=$('#publicBetMsg'),match=state.matches?.[$('#betMatch')?.value],teamId=$('#betTeam')?.value;
-  const amount=Number($('#betAmount')?.value);
+  const amount=testInvite ? 0 : Number($('#betAmount')?.value);
   const bettor=($('#betName')?.value||'').trim(), opponent=($('#betOpponent')?.value||'').trim();
   if(!match||!teamId){if(msg)msg.textContent='Selecciona un partido y el equipo al que le vas.';return;}
   if(!canPropose(match)){if(msg)msg.textContent='Las apuestas para este partido están cerradas.';renderBetting();return;}
-  if(!Number.isFinite(amount)||amount<=0){if(msg)msg.textContent='Ingresa un monto válido mayor a $0.';return;}
+  if(!testInvite && (!Number.isFinite(amount)||amount<=0)){if(msg)msg.textContent='Ingresa un monto válido mayor a $0.';return;}
   if (!bettor || bettor.toLowerCase() === opponent.toLowerCase()) {
     msg.textContent = 'Escribe dos nombres distintos para identificar a los participantes.';
     return;
@@ -316,12 +331,13 @@ async function submitPublicBet(e){
     betUser = await betSession(true);
     data.creatorUid = betUser.uid;
     if (state.tid !== data.tournamentId) return;
+    if (!canPropose(state.matches[data.matchId])) { msg.textContent = 'Apuestas cerradas.'; return; }
     await set(ref(betDb,`apuestasPrivadas/${state.tid}/${id}`),data);
     if (betUser?.uid !== data.creatorUid) return;
     if(data.tournamentId !== state.tid) return;
 
     const betUrl=new URL(`apuesta.html?t=${encodeURIComponent(state.tid)}&id=${encodeURIComponent(id)}`, location.href).href;
-    const text = 'Tienes una invitación privada en Campeonatos. Abre el enlace para responder. No lo reenvíes. ' + betUrl;
+    const text = testInvite ? 'Prueba sin dinero ($0). Abre la invitación y responde aquí ' + betUrl : 'Tienes una invitación privada en Campeonatos. Abre el enlace para responder. No lo reenvíes. ' + betUrl;
     const wa=`https://wa.me/?text=${encodeURIComponent(text)}`;
     form.reset(); $('#betTeam').innerHTML='<option value="">Primero selecciona un partido</option>';$('#betTeam').disabled=true;updateBetSummary();
     if(msg)msg.textContent='✅ Apuesta registrada correctamente.';

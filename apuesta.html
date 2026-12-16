@@ -45,7 +45,7 @@ async function openInvitation() {
             (match.penaltyHome != null && match.penaltyAway != null
               ? ' · Penales ' + Number(match.penaltyHome) + ' – ' + Number(match.penaltyAway) : '') : '';
         box.innerHTML = `
-          <div class="bet-accept-head"><span class="kicker">APUESTA PRIVADA</span>
+          <div class="bet-accept-head"><span class="kicker">${bet.amount === 0 ? 'PRUEBA SIN DINERO' : 'APUESTA PRIVADA'}</span>
             <h1>${esc(bet.localName)} vs ${esc(bet.visitorName)}</h1>
             <strong class="personal-result" aria-live="polite">${result}</strong>
             <div>${score}</div>
@@ -55,7 +55,7 @@ async function openInvitation() {
             <p>Tu equipo · <b>${esc(creator ? bet.teamName : other)}</b></p>
             <p>${esc(creator ? bet.opponent : bet.bettor)} · <b>${esc(creator ? other : bet.teamName)}</b></p>
             ${pending && !creator ? `<p>Responde como <b>${esc(bet.opponent)}</b> y vuelve a este navegador para ver el resultado. Cuentan los penales. Si persiste el empate, nadie gana.</p>
-              <div class="bet-accept-actions"><button id="accept" class="btn">Aceptar apuesta</button>
+              <div class="bet-accept-actions"><button id="accept" class="btn">${bet.amount === 0 ? 'Aceptar prueba' : 'Aceptar apuesta'}</button>
               <button id="reject" class="btn danger">Rechazar</button></div>` : ''}
             <p role="status"></p><a href="./?t=${encodeURIComponent(tid)}#apuestas">Mis invitaciones</a>
           </div>`;
@@ -85,7 +85,7 @@ async function openInvitation() {
       if (bet.status === 'pendiente' && canPropose(match)) {
         timer = setInterval(() => {
           if (!canPropose(match)) { clearInterval(timer); render(); }
-        }, 15000);
+        }, 1000);
       }
     }, () => { box.textContent = denied; });
   }, () => { clearMatch(); box.textContent = denied; });

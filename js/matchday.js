@@ -41,9 +41,19 @@ export function setupScreens() {
   navigate();
 }
 
+// Tournament schedules use mainland Ecuador time.
+export function kickoffTime(match) {
+  if (!match?.dateValue || !match.time) return null;
+  const time = Date.parse(match.dateValue + 'T' + match.time + '-05:00');
+  return Number.isFinite(time) ? time : null;
+}
+
+let offset = 0;
+export function setServerOffset(ms) {
+  offset = Number(ms) || 0;
+}
+
 export function canPropose(match) {
-  if (!match || (match.status || 'programado').toLowerCase() !== 'programado') return false;
-  if (!match.dateValue) return true;
-  const kickoff = Date.parse(match.dateValue + 'T' + (match.time || '23:59') + '-05:00');
-  return Date.now() < kickoff;
+  return match?.status === 'programado' && Number.isFinite(match.kickoffAt)
+    && match.kickoffAt === kickoffTime(match) && Date.now() + offset < match.kickoffAt;
 }
