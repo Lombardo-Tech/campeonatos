@@ -20,24 +20,35 @@ export function betAccount(host, change) {
       <button class="btn" type="submit" value="register">Crear cuenta</button>
     </form>
     <div class="bet-session" hidden>
-      <b></b>
+      <svg class="mail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+        <rect x="2" y="5" width="20" height="14" rx="3"/>
+        <path d="m3 7 8 6q1 1 2 0l8-6"/>
+      </svg>
+      <h3>Verifica tu correo</h3>
+      <b dir="auto"></b>
+      <p role="status"></p>
       <button class="btn verify" type="button">Enviar verificación</button>
       <button class="btn refresh" type="button">Ya verifiqué mi correo</button>
       <button class="btn exit" type="button">Cerrar sesión</button>
     </div>
-    <p role="status"></p>`;
+    <p class="login-status" role="status"></p>`;
   const login = host.querySelector('form');
   const session = host.querySelector('.bet-session');
-  const info = host.querySelector('p');
+  const loginStatus = host.querySelector('.login-status');
+  const sessionStatus = session.querySelector('p');
+  let info = loginStatus;
   const verify = host.querySelector('.verify');
   const refresh = host.querySelector('.refresh');
   function show(user) {
     login.hidden = !!user;
     session.hidden = !user;
+    loginStatus.hidden = !!user;
+    info = user ? sessionStatus : loginStatus;
+    session.classList.toggle('verified', !!user?.emailVerified);
     session.querySelector('b').textContent = user?.email || '';
     verify.hidden = refresh.hidden = !!user?.emailVerified;
     info.textContent = !user ? 'Inicia sesión con tu correo para consultar tus invitaciones.'
-      : user.emailVerified ? '' : 'Verifica tu correo para acceder a las apuestas.';
+      : user.emailVerified ? '' : 'Abre el enlace de verificación que recibiste y vuelve aquí para continuar.';
     change(user?.emailVerified ? user : null);
   }
   onAuthStateChanged(auth, show);
@@ -52,7 +63,8 @@ export function betAccount(host, change) {
   }
   async function sendVerification() {
     await sendEmailVerification(auth.currentUser);
-    info.textContent = 'Abre el enlace que enviamos a tu correo y vuelve a pulsar «Ya verifiqué mi correo».';
+    info.textContent = 'Correo enviado. Abre el enlace y vuelve aquí para continuar. Si no lo ves, revisa el correo no deseado.';
+    verify.textContent = 'Reenviar verificación';
   }
   login.onsubmit = event => {
     event.preventDefault();
