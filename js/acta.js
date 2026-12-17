@@ -174,7 +174,7 @@ export async function downloadMatchActPDF(input) {
         await Promise.race([img.decode(),new Promise((_,fail) => setTimeout(fail,5000))]);
       } catch { img.remove(); }
     }));
-    await Promise.all([...doc.querySelectorAll('.club img')].map(styleCrest));
+    await Promise.all([...doc.querySelectorAll('.club img')].map(img => styleCrest(img, true)));
     const printer = window.Capacitor?.Plugins?.ActaPrinter;
     if (printer) {
       // Embed public HTTPS crests before passing the offline document to Android.

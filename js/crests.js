@@ -68,7 +68,7 @@ function silhouette(img) {
   return canvas.toDataURL();
 }
 
-export async function styleCrest(img) {
+export async function styleCrest(img, print = false) {
   try {
     if (!img.complete || !img.naturalWidth) await img.decode();
     const src = img.src;
@@ -78,11 +78,26 @@ export async function styleCrest(img) {
     }
     const mask = masks.get(src);
     if (mask) {
+      // Print engines can leave a thin seam around a CSS mask. Composite
+      // into the print document only, without changing the stored crest.
+      if (print) {
+        const stencil = new Image();
+        stencil.src = mask;
+        await stencil.decode();
+        const layer = document.createElement('canvas');
+        layer.width = stencil.naturalWidth;
+        layer.height = stencil.naturalHeight;
+        const ctx = layer.getContext('2d');
+        ctx.drawImage(img, 0, 0, layer.width, layer.height);
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.drawImage(stencil, 0, 0);
+        img.src = layer.toDataURL('image/png');
+        await img.decode();
+        return;
+      }
       const value = 'url("' + mask + '") center / contain no-repeat';
       img.style.webkitMask = value;
       img.style.mask = value;
-      // Avoid hairlines at fractional page boundaries in Chromium print output.
-      if (img.closest('.club') && img.classList.contains('logo')) img.style.clipPath = 'inset(1.2%)';
     }
   } catch { /* Keep the original when the image host disallows pixel access. */ }
 }
