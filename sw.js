@@ -1,8 +1,8 @@
-const CACHE = 'campeonatos-pwa-20';
+const CACHE = 'campeonatos-pwa-21';
 const assets = [
   './', 'index.html', 'inicio.html', 'registro.html', 'cuenta.html', 'crear-torneo.html',
   'pago.html', 'css/style.css', 'css/cup.css', 'css/matchday.css', 'js/matchday.js', 'js/private-bets.js', 'js/install.js', 'js/qrcode.js',
-  'js/public.js', 'js/registration.js', 'js/bracket.js', 'js/knockout.js', 'js/common.js', 'js/acta.js', 'js/crests.js',
+  'js/public.js', 'js/registration.js', 'js/bracket.js', 'js/knockout.js', 'js/common.js', 'js/acta.js', 'js/crests.js', 'js/champion.js',
   'js/firebase.js', 'js/saas.js', 'js/locations.js', 'manifest.webmanifest',
   'img/favicon-192.png', 'img/favicon-512.png', 'offline.html'
 ];
