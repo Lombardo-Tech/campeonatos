@@ -1,4 +1,5 @@
-import { knockoutTies } from './knockout.js';
+import { esc } from './common.js';
+import { bronze, knockoutTies } from './knockout.js';
 import { styleCrest } from './crests.js';
 
 const shown = new Set();
@@ -83,16 +84,48 @@ function present() {
 
 document.addEventListener('visibilitychange', present);
 
-export function updateChampion(id, tournament, matches, teams) {
-  const stage = tournament?.format?.stages?.find(s => s.type === 'final' || s.id === 'final');
-  const games = stage?.id ? Object.entries(matches)
+function decidedTie(stage, matches) {
+  if (!stage?.id) return;
+  const games = Object.entries(matches || {})
     .filter(([,m]) => m.stageId === stage.id || (!m.stageId && stage.name && m.phase === stage.name))
-    .map(([id,m]) => ({...m,id})) : [];
-  const validScore = n => n != null && String(n).trim() !== "" && Number.isInteger(+n) && +n >= 0;
-  const scored = games.every(m => validScore(m.homeScore) && validScore(m.awayScore));
-  const ties = games.length && scored ? knockoutTies(stage,games) : [];
-  const winner = ties.length === 1 && ties[0].winner && teams?.[ties[0].winner];
-  const key = winner && JSON.stringify(['campeonatos:champion',id,tournament.season, games.map(m=>m.id).sort()]);
+    .map(([id,m]) => ({...m,id}));
+  const valid = n => n != null && String(n).trim() !== '' && Number.isInteger(+n) && +n >= 0;
+  if (!games.length || !games.every(m => valid(m.homeScore) && valid(m.awayScore))) return;
+  const ties = knockoutTies(stage, games);
+  if (ties.length === 1 && ties[0].winner) return ties[0];
+}
+
+export function tournamentPodium(tournament, matches, teams) {
+  const stage = tournament?.format?.stages?.find(s => s.type === 'final' || s.id === 'final');
+  const final = decidedTie(stage, matches);
+  if (!final || !final.teams.every(id => teams?.[id]?.name)) return null;
+  const second = final.teams.find(id => id !== final.winner);
+  const third = decidedTie(bronze, matches)?.winner;
+  return {
+    places: [final.winner, second, teams[third]?.name && !final.teams.includes(third) ? third : null],
+    finalId: final.games.at(-1).id,
+    games: final.games.map(m => m.id).sort()
+  };
+}
+
+export function podiumHTML(podium, teams, logo) {
+  const labels = ['Campeón', 'Subcampeón', 'Tercer lugar'];
+  const places = podium.places.map((id, i) => `<li class="podium-place place-${i+1}">
+    ${i === 0 ? '<svg aria-hidden="true" viewBox="0 0 100 40" fill="currentColor"><path d="M5 5 30 19 50 0 70 19 95 5 84 31H16ZM17 35H83V40H17Z"/></svg>' : ''}
+    ${id ? logo(id, 'crest') : '<span class="crest undecided" aria-hidden="true">?</span>'}
+    <strong>${id ? esc(teams[id].name) : 'Por definir'}</strong>
+    <div class="podium-step"><span aria-hidden="true">${i+1}</span>${labels[i]}</div>
+  </li>`).join('');
+  return `<section class="podium" aria-label="Podio del campeonato">
+    <div class="podium-head"><b>Podio del campeonato</b>
+      <button type="button" data-featured-match="${esc(podium.finalId)}">Ver final <span aria-hidden="true">→</span></button>
+    </div><ol>${places}</ol>
+  </section>`;
+}
+
+export function updateChampion(id, tournament, matches, teams, podium = tournamentPodium(tournament, matches, teams)) {
+  const winner = podium && teams[podium.places[0]];
+  const key = winner && JSON.stringify(['campeonatos:champion',id,tournament.season,podium.games]);
   if (pending && pending.key === key) return;
   current?.close();
   pending = null;

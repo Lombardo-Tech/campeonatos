@@ -1,4 +1,4 @@
-import { updateChampion } from './champion.js';
+import { updateChampion, tournamentPodium, podiumHTML } from './champion.js';
 import { watchCrests } from './crests.js';
 import { registrationOpen } from './registration.js';
 import { mobileDevice, setupScreens, canPropose } from './matchday.js';
@@ -92,10 +92,13 @@ function watchTournamentContent() {
 function loadSelected(){
   const requests = $('#solicitar');
   requests.setAttribute('data-closed', '');
+  state.podium = null;
   let teamsReady = false, matchesReady = false;
   function updateTournamentStatus() {
     if (!teamsReady || !matchesReady) return;
-    updateChampion(state.tid, state.tournaments[state.tid], state.matches, state.teams);
+    const tournament = state.tournaments[state.tid];
+    state.podium = tournamentPodium(tournament, state.matches, state.teams);
+    updateChampion(state.tid, tournament, state.matches, state.teams, state.podium);
     const open = registrationOpen(state.tournaments[state.tid], state.teams, state.matches);
     requests.toggleAttribute('data-closed', !open);
     if (!open) $('#publicRegistrationForm').reset();
@@ -219,6 +222,10 @@ function durationNotice(match) {
 }
 
 function renderFeatured(t){
+  if (state.podium) {
+    $('#featured').innerHTML = podiumHTML(state.podium, state.teams, teamLogo);
+    return;
+  }
   const games=Object.entries(state.matches).map(([id,m])=>({id,...m})).sort((a,b)=>String(a.dateValue||'9999').localeCompare(String(b.dateValue||'9999'))||String(a.time||'').localeCompare(String(b.time||'')));
   const live=games.find(m=>['en juego','descanso'].includes(String(m.status||'').toLowerCase()));
 
