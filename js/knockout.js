@@ -59,3 +59,16 @@ export function knockoutTies(stage, matches) {
     return { games, teams, twoLegs, aggregate, played: finished.length, complete, winner, penalties };
   });
 }
+
+export const bronze = {id:'tercer-lugar', name:'Tercer lugar', type:'knockout', legs:1};
+
+export function bronzeTeams(stages, matches) {
+  const rounds = stages.filter(isKnockoutStage).filter(stage => stage.id !== bronze.id);
+  const final = rounds.findIndex(stage => stage.type === 'final' || stage.id === 'final');
+  if (final < 1) return [];
+  const semi = rounds[final - 1];
+  const ties = knockoutTies(semi, matches.filter(game => game.stageId === semi.id));
+  if (ties.length !== 2 || ties.some(tie => !tie.winner)) return [];
+  const losers = ties.map(tie => tie.teams.find(team => team !== tie.winner));
+  return new Set(ties.flatMap(tie => tie.teams)).size === 4 ? losers : [];
+}

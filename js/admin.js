@@ -1,9 +1,9 @@
 import { kickoffTime } from './matchday.js';
 import { downloadMatchActPDF } from './acta.js';
-import { isKnockoutStage, knockoutTies, stageDisplayName } from './knockout.js';
+import { bronze, bronzeTeams, isKnockoutStage, knockoutTies, stageDisplayName } from './knockout.js';
 import { db, auth } from './firebase.js';
 import { guardAdmin, signOut } from './auth.js';
-import { ref, get, set, update, remove, onValue } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js';
+import { ref, get, set, update, remove, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js';
 import { webLink, esc, slug, now, timeLabel, imageFileToDataUrl } from './common.js';
 
 const S={user:null,global:false,accessLoaded:false,globalListenersStarted:false,allowedTids:new Set(),tournaments:{},tid:'',isNew:false,paymentsOpen:false,teams:{},matches:{},events:{},admins:{},stageUnsub:[],moduleUnsub:[],dateFilter:'all',dateFilterAuto:true,paymentRequests:{},paymentPublic:{},paymentPayphone:{}};
@@ -54,6 +54,7 @@ function init(){
   $('#teamLogoFile').addEventListener('change',()=>previewFile('#teamLogoFile','#teamLogoPreview'));
   $('#removeTournamentLogo').addEventListener('click',()=>{ $('#tLogo').value=''; $('#tLogoStored').value=''; $('#tLogoFile').value=''; setLogoPreview('#tLogoPreview',''); });
   $('#removeTeamLogo').addEventListener('click',()=>{ $('#teamLogo').value=''; $('#teamLogoStored').value=''; $('#teamLogoFile').value=''; setLogoPreview('#teamLogoPreview',''); });
+  $('#thirdPlace')?.addEventListener('click', prepareBronze);
   $('#matchForm').addEventListener('submit',saveMatch);
   $('#clearMatch').addEventListener('click',clearMatch);
   $('#generateStage').addEventListener('click',generateNextStage);
@@ -172,9 +173,39 @@ function teamOptions(sel){return Object.entries(S.teams).map(([id,t])=>`<option 
 async function saveTeam(e){e.preventDefault();if(!isAllowed())return msg('No tienes permisos para este torneo.');const id=$('#teamId').value||key('equipo');let logo=$('#teamLogo').value.trim()||$('#teamLogoStored').value||'';const file=$('#teamLogoFile').files[0];if(file)logo=await imageFileToDataUrl(file);$('#teamLogoStored').value=logo;await set(ref(db,`equipos/${S.tid}/${id}`),{name:$('#teamName').value.trim(),group:$('#teamGroup').value.trim().toUpperCase(),logoUrl:logo,updatedAt:now()});e.target.reset();$('#teamId').value='';$('#teamLogoStored').value='';setLogoPreview('#teamLogoPreview','');msg('Equipo guardado.');}
 function renderTeams(){const box=$('#teamsTable');if(!box)return;refreshMatchTeams();box.innerHTML=Object.entries(S.teams).map(([id,t])=>`<tr><td>${t.logoUrl?`<span class="mini-logo"><img src="${esc(t.logoUrl)}" alt=""></span>`:'<span class="mini-logo fallback">⚽</span>'}</td><td><b>${esc(t.name||id)}</b></td><td>${esc(t.group||'-')}</td><td><button class="small-btn edit-team" data-id="${esc(id)}">Editar</button> <button class="small-btn danger del-team" data-id="${esc(id)}">Eliminar</button></td></tr>`).join('')||'<tr><td colspan="4">No hay equipos.</td></tr>';box.querySelectorAll('.edit-team').forEach(b=>b.addEventListener('click',()=>{const t=S.teams[b.dataset.id];$('#teamId').value=b.dataset.id;$('#teamName').value=t.name||'';$('#teamGroup').value=t.group||'';$('#teamLogo').value=t.logoUrl&&/^https?:\/\//i.test(t.logoUrl)?t.logoUrl:'';$('#teamLogoStored').value=t.logoUrl||'';$('#teamLogoFile').value='';setLogoPreview('#teamLogoPreview',t.logoUrl||'');window.scrollTo({top:$('#equipos').offsetTop,behavior:'smooth'});}));box.querySelectorAll('.del-team').forEach(b=>b.addEventListener('click',async()=>{if(confirm('¿Eliminar equipo?'))await remove(ref(db,`equipos/${S.tid}/${b.dataset.id}`));}));}
 
-function renderStageSelect(){const sel=$('#mStage');if(!sel)return;const list=stages();sel.innerHTML=list.map((s,i)=>`<option value="${esc(s.id)}">${i+1}. ${esc(s.name)}</option>`).join('');}
-function stageById(id){return stages().find(s=>s.id===id)||stages()[0]||{};}
-async function saveMatch(e){e.preventDefault();if(!isAllowed())return msg('No tienes permisos para este torneo.');const id=$('#matchId').value||key('partido');const previous=S.matches[id]||{};const status=$('#mStatus').value;const data={stageId:$('#mStage').value,phase:stageById($('#mStage').value).name||'Fase',roundLabel:$('#mRound').value.trim()||'Jornada',roundNumber:Number($('#mRound').dataset.round||0),dateValue:$('#mDateValue').value||'',time:$('#mTime').value||'',group:$('#mGroup').value.trim().toUpperCase(),local:$('#mLocal').value,visitor:$('#mVisitor').value,status,homeScore:Number($('#mHome').value||0),awayScore:Number($('#mAway').value||0),seriesId:$('#mSeries').value.trim(),leg:Number($('#mLeg').value)||null,updatedAt:now()};data.kickoffAt=kickoffTime(data);if(status==='en juego'){data.liveStartedAt=String(previous.status||'').toLowerCase()==='en juego'&&previous.liveStartedAt?previous.liveStartedAt:now();data.liveStartMinute=Number(previous.liveStartMinute??0);data.liveHalfMinutes=Number(previous.liveHalfMinutes??currentTournament().format?.halfMinutes??25)||25;}else{data.liveStartedAt=null;data.liveStartMinute=null;}await update(ref(db,`partidos/${S.tid}/${id}`),data);clearMatch();msg('Partido guardado.');}
+function prepareBronze(){
+  const existing = Object.keys(S.matches).find(id => S.matches[id].stageId === bronze.id);
+  if (existing) return editMatch(existing);
+  const teams = bronzeTeams(stages(), Object.entries(S.matches).map(([id,m])=>({...m,id})));
+  if (!teams.length) return msg('Primero define los ganadores de ambas semifinales.');
+  clearMatch();
+  setSelectValue('#mStage', bronze.id);
+  $('#mRound').value = bronze.name;
+  setSelectValue('#mLocal',teams[0]);
+  setSelectValue('#mVisitor',teams[1]);
+  setSelectValue('#mStatus','programado');
+  $('#mDateValue').focus();
+}
+function renderStageSelect(){const sel=$('#mStage');if(!sel)return;const list=stages().filter(s=>s.id!==bronze.id).concat(bronze);sel.innerHTML=list.map((s,i)=>`<option value="${esc(s.id)}">${i+1}. ${esc(s.name)}</option>`).join('');}
+function stageById(id){if(id===bronze.id)return bronze;return stages().find(s=>s.id===id)||stages()[0]||{};}
+async function saveMatch(e){e.preventDefault();if(!isAllowed())return msg('No tienes permisos para este torneo.');const id=$('#matchId').value||key('partido');const previous=S.matches[id]||{};const status=$('#mStatus').value;const data={stageId:$('#mStage').value,phase:stageById($('#mStage').value).name||'Fase',roundLabel:$('#mRound').value.trim()||'Jornada',roundNumber:Number($('#mRound').dataset.round||0),dateValue:$('#mDateValue').value||'',time:$('#mTime').value||'',group:$('#mGroup').value.trim().toUpperCase(),local:$('#mLocal').value,visitor:$('#mVisitor').value,status,homeScore:Number($('#mHome').value||0),awayScore:Number($('#mAway').value||0),seriesId:$('#mSeries').value.trim(),leg:Number($('#mLeg').value)||null,updatedAt:now()};data.kickoffAt=kickoffTime(data);if(status==='en juego'){data.liveStartedAt=String(previous.status||'').toLowerCase()==='en juego'&&previous.liveStartedAt?previous.liveStartedAt:now();data.liveStartMinute=Number(previous.liveStartMinute??0);data.liveHalfMinutes=Number(previous.liveHalfMinutes??currentTournament().format?.halfMinutes??25)||25;}else{data.liveStartedAt=null;data.liveStartMinute=null;}if (data.stageId === bronze.id) {
+  const teams = bronzeTeams(stages(), Object.entries(S.matches).map(([id,m])=>({...m,id})));
+  if (!previous.stageId && Object.values(S.matches).some(m=>m.stageId===bronze.id)) return msg('El tercer lugar ya está programado.');
+  if (previous.stageId && previous.stageId !== bronze.id) return msg('Usa Programar tercer lugar para crear otro partido.');
+  if (!teams.includes(data.local) || !teams.includes(data.visitor) || data.local === data.visitor) return msg('Deben jugar los dos perdedores de semifinales.');
+  if (!data.kickoffAt) return msg('Indica la fecha y hora del tercer lugar.');
+  Object.assign(data,{phase:bronze.name,roundLabel:bronze.name,leg:null,seriesId:'',group:'',roundNumber:0});
+  S.dateFilterAuto=false;
+  S.dateFilter='stage:'+bronze.id;
+  if (!previous.stageId) {
+    const saved=await runTransaction(ref(db,'partidos/'+S.tid+'/partido-tercer-lugar'), current=>current===null?data:undefined);
+    if (!saved.committed) return msg('El tercer lugar ya está programado.');
+  } else await update(ref(db,'partidos/'+S.tid+'/'+id),data);
+} else {
+  if (previous.stageId===bronze.id) return msg('El tercer lugar debe mantener su fase.');
+  await update(ref(db,'partidos/'+S.tid+'/'+id),data);
+}
+clearMatch();msg('Partido guardado.');}
 function clearMatch(){$('#matchForm').reset();setSelectValue('#mLeg','');$('#matchId').value='';renderStageSelect();refreshMatchTeams();}
 function dateKeyForMatch(m){return `${m.stageId||''}::${m.dateId||m.roundNumber||m.roundLabel||''}`;}
 function dateLabelForMatch(m){return (m.roundLabel||m.dateId||`Jornada ${m.roundNumber||''}`).toString().trim()||'Jornada';}
@@ -194,7 +225,7 @@ function renderAdminDateFilters(){
   const box = $('#adminDateFilters');
   if (!box) return;
 
-  const stagesById = new Map(stages().map(stage => [stage.id, stage]));
+  const stagesById = new Map([...stages(), bronze].map(stage => [stage.id, stage]));
   const rounds = new Map();
   const dates = new Map();
   for (const match of Object.values(S.matches)) {
@@ -231,10 +262,12 @@ function renderAdminDateFilters(){
 
 function renderMatches(){
   const box=$('#matchesTable');if(!box)return;
+  const third = $('#thirdPlace');
+  if (third) third.textContent = Object.values(S.matches).some(m=>m.stageId===bronze.id) ? 'Editar tercer lugar' : 'Programar tercer lugar';
   renderAdminDateFilters();
   let rows=Object.entries(S.matches).map(([id,m])=>({id,...m}));
   if (S.dateFilter !== 'all') {
-    const stagesById = new Map(stages().map(stage => [stage.id, stage]));
+    const stagesById = new Map([...stages(), bronze].map(stage => [stage.id, stage]));
     rows = rows.filter(match => adminCalendarFilterKey(match, stagesById.get(match.stageId)) === S.dateFilter);
   }
   rows.sort((a,b)=>String(a.stageId||'').localeCompare(String(b.stageId||''))||Number(b.roundNumber||0)-Number(a.roundNumber||0)||String(b.dateValue||'').localeCompare(String(a.dateValue||''))||String(a.time||'').localeCompare(String(b.time||'')));

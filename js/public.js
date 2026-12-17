@@ -2,7 +2,7 @@ import { registrationOpen } from './registration.js';
 import { mobileDevice, setupScreens, canPropose } from './matchday.js';
 import { buildRounds, drawBracket } from './bracket.js';
 import { downloadMatchActPDF } from './acta.js';
-import { isKnockoutStage, knockoutTies, stageDisplayName } from './knockout.js';
+import { bronze, isKnockoutStage, knockoutTies, stageDisplayName } from './knockout.js';
 import { betSession, betDb, watchHistory } from './private-bets.js';
 import { db } from './firebase.js';
 import { ref, onValue, set, query, orderByChild, equalTo } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js';
@@ -385,7 +385,10 @@ function matchIsInStage(match, stage){
 
 function selectedPublicStage(){
   const stages = state.tournaments[state.tid]?.format?.stages || [];
-  const options = stages.length ? stages : [{id:'', name:'Fase de grupos', type:'round_robin'}];
+  const options = stages.length ? [...stages] : [{id:'', name:'Fase de grupos', type:'round_robin'}];
+  if (Object.values(state.matches).some(m => m.stageId === bronze.id) && !options.some(s => s.id === bronze.id)) {
+    options.splice(Math.max(0, options.length - 1), 0, bronze);
+  }
   if (state.manualPhaseTournamentId !== state.tid || !options.some(stage => stage.id === state.phaseId)) {
     const matches = Object.values(state.matches);
     const current = options.findLast(stage => matches.some(match =>
@@ -407,7 +410,7 @@ function selectedPublicStage(){
 function renderKnockout(stage, rows){
   const ties = knockoutTies(stage, rows);
   return ties.length ? ties.map(tie => {
-    const title = tie.twoLegs ? 'Ida y vuelta' : 'Partido único';
+    const title = stage.id === bronze.id ? bronze.name : tie.twoLegs ? 'Ida y vuelta' : 'Partido único';
     const legs = tie.twoLegs ? ['Ida', 'Vuelta'] : ['Partido'];
     const slots = [];
     tie.games.forEach(game => { const index = Number(game.leg) - 1; if (legs[index] && !slots[index]) slots[index] = game; });
@@ -433,7 +436,7 @@ function renderKnockout(stage, rows){
         '<b>' + label + '</b><span>' + esc(detail[status] || status) + '</span>' +
         '<strong>' + esc(teamName(game.local)) + ' ' + result + ' ' + esc(teamName(game.visitor)) + '</strong></button>';
     }).join('');
-    const summary = tie.winner ? '<strong>Clasifica ' + esc(teamName(tie.winner)) + '</strong>' +
+    const summary = tie.winner ? '<strong>' + (stage.id === bronze.id ? 'Tercer lugar · ' : 'Clasifica ') + esc(teamName(tie.winner)) + '</strong>' +
       (tie.penalties ? '<span>Penales ' + tie.penalties.map(esc).join(' – ') + '</span>' : '') :
       '<span>' + (tie.complete ? 'Empate · pendiente de penales' : 'Llave por definir') + '</span>';
     return '<article class="tie-card"><header><span>' + title + '</span>' + (tie.twoLegs ? '<span>Global</span>' : '') +
