@@ -1,3 +1,4 @@
+import { watchCrests } from './crests.js';
 import { kickoffTime } from './matchday.js';
 import { downloadMatchActPDF } from './acta.js';
 import { bronze, bronzeTeams, isKnockoutStage, knockoutTies, stageDisplayName } from './knockout.js';
@@ -6,6 +7,7 @@ import { guardAdmin, signOut } from './auth.js';
 import { ref, get, set, update, remove, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js';
 import { webLink, esc, slug, now, timeLabel, imageFileToDataUrl } from './common.js';
 
+watchCrests();
 const S={user:null,global:false,accessLoaded:false,globalListenersStarted:false,allowedTids:new Set(),tournaments:{},tid:'',isNew:false,paymentsOpen:false,teams:{},matches:{},events:{},admins:{},stageUnsub:[],moduleUnsub:[],dateFilter:'all',dateFilterAuto:true,paymentRequests:{},paymentPublic:{},paymentPayphone:{}};
 const $=s=>document.querySelector(s);
 const key=(prefix='id')=>`${slug(prefix)||'id'}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`;

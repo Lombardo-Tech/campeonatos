@@ -1,3 +1,4 @@
+import { styleCrest } from './crests.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const safe = value => String(value).replace(/[^\p{L}\p{N}_-]+/gu, '-').slice(0, 45);
@@ -173,6 +174,7 @@ export async function downloadMatchActPDF(input) {
         await Promise.race([img.decode(),new Promise((_,fail) => setTimeout(fail,5000))]);
       } catch { img.remove(); }
     }));
+    await Promise.all([...doc.querySelectorAll('.club img')].map(styleCrest));
     const printer = window.Capacitor?.Plugins?.ActaPrinter;
     if (printer) {
       // Embed public HTTPS crests before passing the offline document to Android.

@@ -1,3 +1,4 @@
+import { watchCrests } from './crests.js';
 import { registrationOpen } from './registration.js';
 import { mobileDevice, setupScreens, canPropose } from './matchday.js';
 import { buildRounds, drawBracket } from './bracket.js';
@@ -7,6 +8,7 @@ import { betSession, betDb, watchHistory } from './private-bets.js';
 import { db } from './firebase.js';
 import { ref, onValue, set, query, orderByChild, equalTo } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js';
 import { webLink, esc, timeLabel, dateLabel, normalize } from './common.js';
+watchCrests();
 const state={tournaments:{},tid:new URLSearchParams(location.search).get('t')||'',teams:{},matches:{},events:{},players:{},news:{},sponsors:{},venues:{},awards:{},unsub:[],phaseId:'',manualPhaseTournamentId:'',dateFilter:'all',dateFilterAuto:true,eventsReady:false,seenEvents:new Set(),liveTimer:null,selectedMatchId:null,selectedTeamId:null};
 
 function normalizePublicUrl(){const params=new URLSearchParams(location.search);const tid=params.get('t');if(location.pathname.endsWith('/index.html')){const q=tid?`?t=${encodeURIComponent(tid)}`:'';history.replaceState({},'',`./${q}`);}}

@@ -647,3 +647,19 @@ button.tie-leg { cursor: pointer; }
 button.tie-leg:hover { border-color: var(--accent); }
 .tie-leg span { justify-self: end; color: var(--muted); }
 .tie-leg strong { grid-column: 1 / -1; overflow-wrap: anywhere; }
+
+/* Team emblems retain their own outline, including in compact standings. */
+body.public-page :is(.team-logo,.team-detail-logo,.crest),
+body.public-page .standings-card td:nth-child(2) .team-click > .team-logo,
+body.admin-page :is(#teamsTable .mini-logo,#teamLogoPreview) {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+:is(.team-logo,.team-detail-logo,.crest,#teamsTable .mini-logo,#teamLogoPreview) img {
+  background: transparent !important;
+  border-radius: 0 !important;
+  object-fit: contain;
+}
