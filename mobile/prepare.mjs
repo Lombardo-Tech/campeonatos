@@ -4,7 +4,7 @@ await mkdir('www/js', { recursive: true });
 for (const folder of ['css', 'img']) {
   await cp('../' + folder, 'www/' + folder, { recursive: true });
 }
-for (const file of ['public', 'registration', 'matchday', 'private-bets', 'bracket', 'common', 'knockout', 'firebase', 'acta', 'crests', 'champion']) {
+for (const file of ['public', 'registration', 'matchday', 'private-bets', 'bracket', 'common', 'knockout', 'firebase', 'acta', 'crests', 'champion','podium-share']) {
   await cp('../js/' + file + '.js', 'www/js/' + file + '.js');
 }
 const html = await readFile('../index.html', 'utf8');

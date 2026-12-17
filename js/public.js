@@ -1,3 +1,4 @@
+import { preparePodiumShare } from './podium-share.js';
 import { updateChampion, tournamentPodium, podiumHTML } from './champion.js';
 import { watchCrests } from './crests.js';
 import { registrationOpen } from './registration.js';
@@ -224,6 +225,7 @@ function durationNotice(match) {
 function renderFeatured(t){
   if (state.podium) {
     $('#featured').innerHTML = podiumHTML(state.podium, state.teams, teamLogo);
+    preparePodiumShare($('#featured'), state.podium, state.teams, t);
     return;
   }
   const games=Object.entries(state.matches).map(([id,m])=>({id,...m})).sort((a,b)=>String(a.dateValue||'9999').localeCompare(String(b.dateValue||'9999'))||String(a.time||'').localeCompare(String(b.time||'')));

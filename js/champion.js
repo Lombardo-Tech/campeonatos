@@ -120,6 +120,7 @@ export function podiumHTML(podium, teams, logo) {
     <div class="podium-head"><b>Podio del campeonato</b>
       <button type="button" data-featured-match="${esc(podium.finalId)}">Ver final <span aria-hidden="true">→</span></button>
     </div><ol>${places}</ol>
+    ${podium.places.every(id => teams[id]?.name) ? '<button type="button" data-share-podium disabled><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8 11 15 6M8 13 15 18"/></svg>Compartir podio por WhatsApp</button><div data-podium-status role="status"></div>' : ''}
   </section>`;
 }
 

@@ -32,6 +32,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override public void onCreate(android.os.Bundle saved) {
         registerPlugin(ActaPrinter.class);
+        registerPlugin(PodiumShare.class);
         super.onCreate(saved);
     }
 

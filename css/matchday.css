@@ -246,3 +246,13 @@ dialog.cup-victory[open] {
   .place-2 .podium-step {height:64px}
   .place-3 .podium-step {height:51px}
 }
+
+.podium [data-share-podium] {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  width:100%; max-width:620px; min-height:46px; margin:14px auto; padding:9px;
+  background:#bff5d4; color:#024931; border:0; border-radius:12px;
+  font:750 clamp(13px,3vw,15px) system-ui,sans-serif; cursor:pointer;
+}
+.podium [data-share-podium]:hover {background:#e4ffed}
+.podium [data-share-podium]:disabled {opacity:.65;cursor:wait}
+.podium [data-podium-status]:not(:empty) {font:14px system-ui;text-align:center;color:white;margin:0 0 14px}
