@@ -139,3 +139,20 @@ body[data-screen] .hero-copy > .cup-tools #shareCup {max-width:62px;padding-inli
 #betPage .personal-result {display:block;color:#d3ff80;font-size:28px;margin:14px 0}
 #recentBets [data-status=ganaste] {color:#086135;background:#dcfae2}
 #recentBets [data-status=perdiste] {color:#9b2838;background:#ffe7ed}
+
+.match-duration {
+  margin: 8px auto;
+  padding: 6px 9px;
+  width: fit-content;
+  border-radius: 8px;
+  background: #ddf5e6;
+  color: #075336;
+  text-align: center;
+  text-wrap: balance;
+  font: 700 14px/1.3 system-ui, sans-serif;
+}
+#featured .match-duration { margin: 14px auto 0; background: #cbfa81; color: #103e2a }
+.kickoff .match-duration { margin: 2px auto 0; padding: 4px; font-size: 12px }
+@media print {
+  .kickoff .match-duration { font-size: 10px }
+}

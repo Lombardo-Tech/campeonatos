@@ -206,6 +206,13 @@ function startLiveClock(){if(state.liveTimer)clearInterval(state.liveTimer);stat
     renderBetting();
   }
   const live=Object.values(state.matches).some(m=>['en juego','descanso'].includes(String(m.status||'').toLowerCase()));if(live){document.querySelectorAll('[data-live-minute]').forEach(el=>{const m=state.matches[el.dataset.matchId];if(m)el.textContent=liveMinuteLabel(m);});}},1000);}
+function durationNotice(match) {
+  if (match.stageId !== 'final' && match.stageId !== bronze.id) return '';
+  const minutes = Number(match.liveHalfMinutes);
+  if (!Number.isInteger(minutes) || minutes <= 0) return '';
+  return '<div class="match-duration">2 tiempos de ' + minutes + ' minutos</div>';
+}
+
 function renderFeatured(t){
   const games=Object.entries(state.matches).map(([id,m])=>({id,...m})).sort((a,b)=>String(a.dateValue||'9999').localeCompare(String(b.dateValue||'9999'))||String(a.time||'').localeCompare(String(b.time||'')));
   const live=games.find(m=>['en juego','descanso'].includes(String(m.status||'').toLowerCase()));
@@ -220,7 +227,7 @@ function renderFeatured(t){
   const dateText=next.dateValue?dateLabel(next.dateValue):String(next.roundLabel||'JORNADA POR DEFINIR').toUpperCase();
   const group=next.group?`<span class="featured-group">GRUPO ${esc(next.group)}</span>`:'';
   const minute=['en juego','descanso'].includes(st)?`<span class="live-minute" data-live-minute data-match-id="${esc(next.id)}">${liveMinuteLabel(next)}</span>`:'';
-  $('#featured').innerHTML=`<div class="scoreboard-head"><span>${esc(next.roundLabel || next.phase || '')} · ${liveStateLabel(next)}</span><b>${esc(dateText)}</b></div><div class="featured-match featured-clean" role="button" tabindex="0" data-featured-match="${esc(next.id)}"><div class="team-side home-side">${teamLogo(next.local,"crest")}<b>${esc(teamName(next.local))}</b><small>LOCAL</small></div><div class="score-center"><span>${['en juego','descanso'].includes(st)?minute:esc(timeLabel(next.time))}</span><strong>${st==='en juego'||st==='finalizado'||st==='descanso'?`${Number(next.homeScore||0)} — ${Number(next.awayScore||0)}`:'VS'}</strong>${st==='en juego'||st==='descanso'?'<i>VS</i>':''}</div><div class="team-side visitor-side">${teamLogo(next.visitor,"crest")}<b>${esc(teamName(next.visitor))}</b><small>VISITANTE</small></div></div>${group}${challenge}`;
+  $('#featured').innerHTML=`<div class="scoreboard-head"><span>${esc(next.roundLabel || next.phase || '')} · ${liveStateLabel(next)}</span><b>${esc(dateText)}</b></div><div class="featured-match featured-clean" role="button" tabindex="0" data-featured-match="${esc(next.id)}"><div class="team-side home-side">${teamLogo(next.local,"crest")}<b>${esc(teamName(next.local))}</b><small>LOCAL</small></div><div class="score-center"><span>${['en juego','descanso'].includes(st)?minute:esc(timeLabel(next.time))}</span><strong>${st==='en juego'||st==='finalizado'||st==='descanso'?`${Number(next.homeScore||0)} — ${Number(next.awayScore||0)}`:'VS'}</strong>${st==='en juego'||st==='descanso'?'<i>VS</i>':''}</div><div class="team-side visitor-side">${teamLogo(next.visitor,"crest")}<b>${esc(teamName(next.visitor))}</b><small>VISITANTE</small></div></div>${group}${durationNotice(next)}${challenge}`;
 }
 function detectNewEvents(next){
   const candidates=[];
@@ -434,7 +441,7 @@ function renderKnockout(stage, rows){
       const detail = { finalizado: 'Finalizado', programado: time || 'Programado', 'en juego': 'En juego', descanso: 'Descanso' };
       return '<button type="button" class="tie-leg" data-match-id="' + esc(game.id) + '">' +
         '<b>' + label + '</b><span>' + esc(detail[status] || status) + '</span>' +
-        '<strong>' + esc(teamName(game.local)) + ' ' + result + ' ' + esc(teamName(game.visitor)) + '</strong></button>';
+        '<strong>' + esc(teamName(game.local)) + ' ' + result + ' ' + esc(teamName(game.visitor)) + '</strong></button>' + durationNotice(game);
     }).join('');
     const summary = tie.winner ? '<strong>' + (stage.id === bronze.id ? 'Tercer lugar · ' : 'Clasifica ') + esc(teamName(tie.winner)) + '</strong>' +
       (tie.penalties ? '<span>Penales ' + tie.penalties.map(esc).join(' – ') + '</span>' : '') :
@@ -475,7 +482,7 @@ function renderMatches(){
       });
       visible = rounds.slice(Math.max(0, index - 1), Math.max(2, index + 1));
     }
-    drawBracket(grid, visible, teamName, teamLogo);
+    drawBracket(grid, visible, teamName, teamLogo, durationNotice);
     if (state.selectedMatchId && state.matches[state.selectedMatchId]) refreshOpenMatchDetail();
     bindMatchInteractions();
     return;
@@ -538,7 +545,7 @@ function renderMatchDetail(matchId){
     const minute=e.minute!=null?`${esc(e.minute)}'`:'';
     return `<div class="detail-event ${side} ${matchEventType(e)}"><div class="detail-event-time">${minute}</div><div class="detail-event-icon">${matchEventIcon(e)}</div><div class="detail-event-info"><b>${esc(matchEventLabel(e))}</b>${e.player?`<span>${esc(e.player)}</span>`:''}<small>${side==='home'?esc(home):esc(away)}</small></div></div>`;
   }).join(''):'<div class="detail-empty"><span>⚽</span><b>Sin eventos registrados</b><small>Los goles y tarjetas aparecerán aquí durante el partido.</small></div>';
-  modal.innerHTML=`<div class="modal-backdrop" data-close-match></div><div class="match-detail-box" role="dialog" aria-modal="true" aria-labelledby="matchDetailTitle"><button class="modal-close public-modal-close" type="button" aria-label="Cerrar" data-close-match>×</button><div class="detail-top"><div><span class="kicker">${esc(phaseLabel(match))}</span><h2 id="matchDetailTitle">${esc(date)}</h2></div>${statusHtml}</div><div class="detail-meta"><span>▦ ${esc(date)}</span><span>◷ ${esc(time)}</span>${group}</div><div class="detail-scoreboard"><div class="detail-team home"><div class="detail-logo">${teamLogo(match.local,'team-logo')}</div><button type="button" class="detail-team-link" data-team-open="${esc(match.local)}">${esc(home)}</button><small>LOCAL</small></div><div class="detail-score"><strong>${score}</strong>${st==='en juego'||st==='descanso'?`<span data-live-minute data-match-id="${esc(matchId)}">${esc(liveMinuteLabel(match))}</span>`:''}</div><div class="detail-team away"><div class="detail-logo">${teamLogo(match.visitor,'team-logo')}</div><button type="button" class="detail-team-link" data-team-open="${esc(match.visitor)}">${esc(away)}</button><small>VISITANTE</small></div></div><div class="detail-summary"><div><b>${goals}</b><span>⚽ Goles</span></div><div><b>${yellows}</b><span>🟨 Amarillas</span></div><div><b>${reds}</b><span>🟥 Rojas</span></div></div><section class="detail-section"><div class="detail-section-head"><div><span class="kicker">CRONOLOGÍA</span><h3>Eventos del partido</h3></div><span>${events.length} evento${events.length===1?'':'s'}</span></div><div class="detail-events">${eventHtml}</div></section><div class="detail-footer"><span>${st==='programado'?'El partido todavía no ha comenzado.':st==='finalizado'?'Partido finalizado.':'Información actualizada en tiempo real.'}</span><div class="detail-footer-actions">${st==='finalizado'?'<button class="btn primary" type="button" data-download-acta>📄 Descargar acta PDF</button>':''}<button class="btn ghost" type="button" data-close-match>Cerrar</button></div></div></div>`;
+  modal.innerHTML=`<div class="modal-backdrop" data-close-match></div><div class="match-detail-box" role="dialog" aria-modal="true" aria-labelledby="matchDetailTitle"><button class="modal-close public-modal-close" type="button" aria-label="Cerrar" data-close-match>×</button><div class="detail-top"><div><span class="kicker">${esc(phaseLabel(match))}</span><h2 id="matchDetailTitle">${esc(date)}</h2></div>${statusHtml}</div><div class="detail-meta"><span>▦ ${esc(date)}</span><span>◷ ${esc(time)}</span>${group}</div><div class="detail-scoreboard"><div class="detail-team home"><div class="detail-logo">${teamLogo(match.local,'team-logo')}</div><button type="button" class="detail-team-link" data-team-open="${esc(match.local)}">${esc(home)}</button><small>LOCAL</small></div><div class="detail-score"><strong>${score}</strong>${st==='en juego'||st==='descanso'?`<span data-live-minute data-match-id="${esc(matchId)}">${esc(liveMinuteLabel(match))}</span>`:''}</div><div class="detail-team away"><div class="detail-logo">${teamLogo(match.visitor,'team-logo')}</div><button type="button" class="detail-team-link" data-team-open="${esc(match.visitor)}">${esc(away)}</button><small>VISITANTE</small></div></div>${durationNotice(match)}<div class="detail-summary"><div><b>${goals}</b><span>⚽ Goles</span></div><div><b>${yellows}</b><span>🟨 Amarillas</span></div><div><b>${reds}</b><span>🟥 Rojas</span></div></div><section class="detail-section"><div class="detail-section-head"><div><span class="kicker">CRONOLOGÍA</span><h3>Eventos del partido</h3></div><span>${events.length} evento${events.length===1?'':'s'}</span></div><div class="detail-events">${eventHtml}</div></section><div class="detail-footer"><span>${st==='programado'?'El partido todavía no ha comenzado.':st==='finalizado'?'Partido finalizado.':'Información actualizada en tiempo real.'}</span><div class="detail-footer-actions">${st==='finalizado'?'<button class="btn primary" type="button" data-download-acta>📄 Descargar acta PDF</button>':''}<button class="btn ghost" type="button" data-close-match>Cerrar</button></div></div></div>`;
   modal.classList.add('open');
   modal.setAttribute('aria-hidden','false');
   document.body.classList.add('modal-open');

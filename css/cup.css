@@ -240,6 +240,6 @@
 #solicitar .public-request-actions .btn {font-size:15px}
 
 .round > div {position:relative}
-.round .fixture.bronze {position:absolute;top:calc(50% + 79px);width:100%}
+.round .fixture.bronze {position:absolute;top:calc(50% + 116px);width:100%}
 .bronze-label {display:block;text-align:center;font-size:14px;color:#795122;margin-bottom:7px}
 .tree .bronze .pair {border-color:#bd915f}

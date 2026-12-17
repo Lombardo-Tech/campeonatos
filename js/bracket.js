@@ -31,8 +31,8 @@ export function buildRounds(stages, matches, belongs) {
   return rounds;
 }
 
-export function drawBracket(grid, rounds, name, logo) {
-  const height = Math.max(rounds.some(round => round.bronze) ? 3 : 1, ...rounds.map(round => round.ties.length)) * 138;
+export function drawBracket(grid, rounds, name, logo, durationNotice = () => '') {
+  const height = Math.max(rounds.some(round => round.bronze) ? 4.5 : 1, ...rounds.map(round => round.ties.length)) * 138;
   grid.style.setProperty('--tree-height', height + 'px');
   grid.innerHTML = rounds.map((round, column) => {
     const entries = round.bronze ? [...round.ties, round.bronze] : round.ties;
@@ -61,7 +61,7 @@ export function drawBracket(grid, rounds, name, logo) {
         ? '<article class="fixture bronze"><b class="bronze-label">Tercer lugar</b>'
         : '<article class="fixture">';
       return start + connector + '<button class="pair" data-match-id="' + esc(game.id) + '">' +
-        rows + '</button><div class="kickoff">' + (live ? 'En vivo · ' : tie.twoLegs ? 'Global · ' : '') + links + '</div></article>';
+        rows + '</button><div class="kickoff">' + (live ? 'En vivo · ' : tie.twoLegs ? 'Global · ' : '') + links + durationNotice(game) + '</div></article>';
     }).join('');
     return '<section class="round"><h3>' + esc(round.title) + '</h3><div>' + cards + '</div></section>';
   }).join('');
