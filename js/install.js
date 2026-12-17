@@ -16,7 +16,7 @@
   picker.parentElement.insertAdjacentHTML('afterend', `
     <div class="cup-tools">
       ${android
-        ? '<a id="installApp" href="./downloads/Campeonatos-V1.3.apk" download aria-label="Instalar Campeonatos para Android, descargar APK de 4,6 MB">Instalar</a>'
+        ? '<a id="installApp" href="./downloads/Campeonatos-V1.4.apk" download aria-label="Instalar Campeonatos para Android, descargar APK de 4,6 MB">Instalar</a>'
         : '<button id="installApp" type="button">Instalar</button>'}
       <button id="shareCup">Compartir QR</button>
     </div>
@@ -58,7 +58,7 @@
   new MutationObserver(remember).observe(picker, {attributes:true, attributeFilter:['data-tournament']});
   remember();
   function updateInstall() {
-    install.hidden = !android && (display.matches || navigator.standalone === true);
+    install.hidden = window.Capacitor?.isNativePlatform?.() || (!android && (display.matches || navigator.standalone === true));
   }
   updateInstall();
   display.addEventListener('change', updateInstall);
