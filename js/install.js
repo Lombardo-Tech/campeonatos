@@ -16,7 +16,7 @@
   picker.parentElement.insertAdjacentHTML('afterend', `
     <div class="cup-tools">
       ${android
-        ? '<a id="installApp" href="./downloads/Campeonatos-V1.5.apk" download aria-label="Instalar Campeonatos para Android, descargar APK de 4,6 MB">Instalar</a>'
+        ? '<a id="installApp" href="./downloads/Campeonatos-V1.5.1.apk" download aria-label="Instalar Campeonatos para Android, descargar APK de 4,6 MB">Instalar</a>'
         : '<button id="installApp" type="button">Instalar</button>'}
       <button id="shareCup">Compartir QR</button>
     </div>
