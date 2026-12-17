@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#095239">
+  <title>Campeonatos · Acceso para equipos</title>
+  <meta name="description" content="Descarga la aplicación en Android o abre el torneo en iPhone.">
+  <link rel="icon" href="img/favicon-32.png">
+  <style>
+    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#095239;font:17px/1.5 system-ui;color:#163629}
+    main{background:white;border-radius:24px;padding:28px;max-width:360px;margin:16px;text-align:center}
+    h1{font-size:28px;margin:8px 0}p{margin:12px 0 22px}
+    a{display:block;color:#075e40;font-weight:700;padding:12px}
+    #apk{background:#b5ef58;color:#103529;border-radius:12px;text-decoration:none}
+    [hidden]{display:none}
+  </style>
+</head>
+<body>
+  <main>
+    <img src="img/favicon-192.png" width="68" height="68" alt="">
+    <h1>Campeonatos</h1>
+    <p id="message">Empresarial | Institucional · Urdaneta</p>
+    <a id="apk" href="./downloads/Campeonatos-V1.1.apk" download hidden>Descargar APK · 4,6 MB</a>
+    <a id="cup" href="./?t=empresarial-institucional">Abrir el torneo</a>
+  </main>
+  <script>
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const android = navigator.userAgentData?.platform === 'Android' || /Android/i.test(navigator.userAgent);
+    if (android && !ios) {
+      const apk = document.getElementById('apk');
+      document.getElementById('message').textContent =
+        'Abre el archivo descargado y toca «Instalar». Si la descarga no comienza, toca el botón de abajo.';
+      apk.hidden = false;
+      apk.click();
+    } else {
+      location.replace(document.getElementById('cup').href);
+    }
+  </script>
+</body>
+</html>
