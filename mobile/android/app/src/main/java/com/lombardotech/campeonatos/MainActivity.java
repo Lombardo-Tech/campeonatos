@@ -30,6 +30,11 @@ public class MainActivity extends BridgeActivity {
     private File awaitingPermission;
     private JSONObject available;
 
+    @Override public void onCreate(android.os.Bundle saved) {
+        registerPlugin(ActaPrinter.class);
+        super.onCreate(saved);
+    }
+
     @Override public void onResume() {
         super.onResume();
         active = true;

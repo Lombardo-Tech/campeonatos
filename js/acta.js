@@ -1,87 +1,198 @@
-const escActa = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const safeName = v => String(v||'Equipo').replace(/[^a-z0-9áéíóúñü\s_-]/gi,'').trim().replace(/\s+/g,'-').slice(0,50)||'partido';
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
+  ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+const safe = value => String(value).replace(/[^\p{L}\p{N}_-]+/gu, '-').slice(0, 45);
+const valid = n => n != null && String(n).trim() !== '' && Number.isInteger(+n) && +n >= 0;
+const css = `
+@page { size:A4 portrait; margin:0 }
+* { box-sizing:border-box }
+body,h1,h2,p { margin:0 }
+body { -webkit-text-size-adjust:100%; font: 10pt/1.32 Arial, sans-serif; color:#142e33; background:white; print-color-adjust:exact; -webkit-print-color-adjust:exact }
+.page { width:210mm; height:296mm; padding:12mm 14mm 10mm; display:flex; flex-direction:column; overflow-wrap:anywhere }
+.page + .page { break-before:page }
+header,footer,.line,.identity,.club,.result,.signs {display:flex; align-items:center}
+header,footer,.line {justify-content:space-between;gap:5mm}
+header {border-top:1.6mm solid #006449;padding:5mm 0;border-bottom:1px solid #afc5bf}
+.identity {gap:3mm;min-width:0}
+.logo {width:14mm;height:14mm;object-fit:contain;flex:none}
+.label,th {font-size:8pt;letter-spacing:1.1px;text-transform:uppercase;font-weight:bold;color:#43645d}
+.issue {text-align:right;flex:none}
+.issue strong {display:block;font-size:12pt;margin-top:1mm}
+h1 {font-size:20pt;letter-spacing:-.8px;line-height:1.15}
+h2 {font-size:13pt;letter-spacing:-.2px}
+.green,.number {color:#006449}
+.info {display:flex;gap:5mm;padding:4mm 0}
+.info div {flex:1}
+.info div:first-child,.info div:last-child {flex:1.45}
+.info b {display:block;margin-top:1mm;font-size:10pt}
+.result {padding:6mm 2mm 5mm;background:#eff7f3;border-block:1px solid #b5d4c6;justify-content:center}
+.club {flex:1;min-width:0;flex-direction:column;gap:1.6mm;text-align:center}
+.club .logo {width:19mm;height:19mm}
+.club strong {font-size:14pt;line-height:1.12}
+.total {width:51mm;text-align:center}
+.score {font-size:34pt;font-weight:800;line-height:1.25;letter-spacing:-1px}
+.score span {font-weight:400;color:#648379}
+.pens {margin:1mm auto 0;color:#005e43;font-size:11pt;font-weight:bold}
+.line {margin:5mm 0 2.5mm}
+.number {margin-right:2mm;font-size:9pt}
+table {border-collapse:collapse;width:100%;table-layout:fixed}
+th,td {padding:1.8mm 2mm;text-align:left;border-bottom:1px solid #d5e1dd}
+th {background:#e9f1ee;border-top:1px solid #b5ccc4;letter-spacing:.6px;font-size:7.8pt}
+.stats :not(:first-child) {text-align:center}
+.stats td:not(:first-child),.minute {font-weight:bold;font-variant-numeric:tabular-nums}
+.stats td:first-child {font-weight:bold}
+.event {font-weight:bold;color:#006449}
+.amarilla {color:#835800}
+.roja {color:#ad2e2e}
+.blank {color:#516961;padding:4mm 2mm}
+.notes {height:8mm;border-bottom:1px solid #a8bdb5}
+.signs {gap:7mm;margin:21mm 0 4mm}
+.signs div {flex:1;text-align:center;border-top:1px solid #3d6059;padding-top:2mm;font-size:9pt;font-weight:bold}
+.signs small {display:block;margin-top:1mm;font-weight:normal;color:#526866;font-size:8pt}
+footer {margin-top:auto;border-top:1px solid #94afa6;padding-top:3mm;font-size:8pt;color:#425f58}
+footer b {color:#006449;letter-spacing:.8px}
+footer span {flex:none}
+main,footer {flex-shrink:0}
+`;
 
-function actaData({tournament={},match={},teams={},events={}}){
-  const home=teams?.[match.local]?.name||match.local||'Local';
-  const away=teams?.[match.visitor]?.name||match.visitor||'Visitante';
-  const evs=Object.values(events||{}).sort((a,b)=>Number(a.minute||0)-Number(b.minute||0));
-  return {home,away,evs,match,goals:evs.filter(e=>String(e.type||'').toLowerCase()==='gol').length,yellow:evs.filter(e=>String(e.type||'').toLowerCase()==='amarilla').length,red:evs.filter(e=>String(e.type||'').toLowerCase()==='roja').length,tournament,teams};
+function crest(src) {
+  if (!/^(https:\/\/|data:image\/(?:png|jpeg|jpg|webp|gif);base64,)/i.test(src || '')) return '';
+  const cors = window.Capacitor?.Plugins?.ActaPrinter && /^https:/i.test(src) ? 'crossorigin="anonymous"' : "";
+  return `<img ${cors} class="logo" alt="" referrerpolicy="no-referrer" src="${esc(src)}">`;
 }
 
-function teamsLogo(data,id){const src=data.teams?.[id]?.logoUrl;return src?`<img class="team-logo" crossorigin="anonymous" src="${escActa(src)}" alt="">`:'<div class="team-logo fallback">⚽</div>';}
-
-function buildActaElement(data){
-  const {home,away,evs,goals,yellow,red,tournament:t,match:m}=data;
-  const logo=t.logoUrl?`<img class="tlogo" crossorigin="anonymous" src="${escActa(t.logoUrl)}" alt="">`:'<div class="tlogo fallback">⚽</div>';
-  const events=evs.length?evs.map(e=>{const type=String(e.type||'').toLowerCase();const icon=type==='gol'?'⚽':type==='roja'?'🟥':type==='amarilla'?'🟨':'•';return `<div class="event"><b>${e.minute!=null?escActa(e.minute)+"'":'—'}</b><span>${icon}</span><div><strong>${escActa(type==='gol'?'Gol':type==='roja'?'Tarjeta roja':type==='amarilla'?'Tarjeta amarilla':'Evento')}</strong><small>${escActa(e.player||'Jugador no indicado')} · ${escActa(e.team===m.visitor?away:home)}</small></div></div>`;}).join(''):'<div class="empty">Sin incidencias registradas.</div>';
-  const el=document.createElement('div');
-  el.className='acta-pdf-root';
-  el.innerHTML=`<style>
-  .acta-pdf-root{width:794px;background:#fff;color:#132534;font-family:Arial,Helvetica,sans-serif;padding:0;box-sizing:border-box}.acta-page{border:1px solid #d8e1e7;background:#fff}.acta-head{background:#071725;color:#edf5fa;padding:26px 30px}.brand{display:flex;align-items:center;gap:14px}.tlogo{width:58px;height:58px;border-radius:14px;object-fit:contain;background:#102638;border:1px solid #29445a;padding:6px;box-sizing:border-box}.tlogo.fallback{display:grid;place-items:center;font-size:28px}.eyebrow{font-size:10px;letter-spacing:2px;font-weight:800;color:#79c82a;text-transform:uppercase}.brand h1{font-size:24px;margin:4px 0 0}.brand p{font-size:10px;color:#9eb3c2;margin:4px 0 0}.head-row{display:flex;justify-content:space-between;align-items:end;margin-top:25px}.head-row h2{font-size:27px;margin:5px 0}.badge{font-size:9px;font-weight:900;letter-spacing:1px;color:#79c82a;border:1px solid #41622a;background:#102513;padding:8px 11px;border-radius:20px}.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.meta span{font-size:9px;color:#bed0db;background:#102638;padding:7px 9px;border-radius:7px}.score{margin:22px 26px 0;border:1px solid #d9e2e7;border-radius:15px;overflow:hidden}.score-title{background:#f3f6f8;padding:10px 14px;font-size:9px;font-weight:900;color:#718696;display:flex;justify-content:space-between;text-transform:uppercase}.teams{display:grid;grid-template-columns:1fr 150px 1fr;align-items:center;padding:28px}.team{text-align:center}.team-logo{width:72px;height:72px;margin:auto auto 10px;border-radius:17px;background:#eef2f5;border:1px solid #d9e2e7;object-fit:contain;padding:8px;box-sizing:border-box}.team-logo.fallback{display:grid;place-items:center;font-size:34px}.team b{display:block;font-size:15px}.team small{display:block;margin-top:4px;color:#8094a2;font-size:8px;font-weight:900;letter-spacing:1px}.score-main{text-align:center;font-size:39px;font-weight:900}.score-main small{display:block;font-size:8px;color:#8193a0;letter-spacing:1px;margin-top:5px}.stats{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 26px;border:1px solid #d9e2e7;border-radius:12px;overflow:hidden}.stat{text-align:center;padding:13px;background:#f8fafb;border-right:1px solid #e0e7eb}.stat:last-child{border:0}.stat b{display:block;font-size:20px}.stat span{font-size:8px;color:#8295a3;font-weight:900;text-transform:uppercase}.body{padding:0 26px 28px}.section{border-bottom:2px solid #10283a;padding-bottom:9px;margin-top:8px}.section h3{margin:0;font-size:15px}.section p{margin:3px 0 0;font-size:9px;color:#8093a0}.event{display:grid;grid-template-columns:42px 30px 1fr;gap:8px;align-items:center;border-bottom:1px solid #e6ecef;padding:11px 3px}.event>b{font-size:10px}.event>span{font-size:15px}.event strong{display:block;font-size:10px}.event small{display:block;color:#7890a0;font-size:8px;margin-top:2px}.empty{padding:20px;background:#f8fafb;border:1px dashed #cfdbe2;border-radius:10px;color:#7b8f9c;font-size:10px;margin-top:10px}.signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:25px;margin-top:40px}.sign{border-top:1px solid #9caeb9;text-align:center;padding-top:38px;font-size:9px;font-weight:800}.sign small{display:block;color:#8495a1;font-size:8px;margin-top:3px}.foot{background:#071725;color:#91a8b7;padding:12px 26px;font-size:8px;display:flex;justify-content:space-between}.foot b{color:#79c82a}
-  </style><div class="acta-page"><header class="acta-head"><div class="brand">${logo}<div><div class="eyebrow">${escActa(t.season||'Temporada')} · Documento oficial</div><h1>${escActa(t.name||'Campeonato')}</h1><p>Acta oficial de partido · Plataforma de campeonatos</p></div></div><div class="head-row"><div><div class="eyebrow">Acta de partido</div><h2>${escActa(m.phase||m.roundLabel||'Partido oficial')}</h2></div><span class="badge">● FINALIZADO</span></div><div class="meta">${m.dateValue?`<span>▦ ${escActa(m.dateValue)}</span>`:''}${m.time?`<span>◷ ${escActa(m.time)}</span>`:''}${m.group?`<span>GRUPO ${escActa(m.group)}</span>`:''}${(m.venue||m.location||t.location)?`<span>📍 ${escActa(m.venue||m.location||t.location)}</span>`:''}</div></header><section class="score"><div class="score-title"><span>Resultado oficial</span><span>${escActa(m.roundLabel||'Jornada')}</span></div><div class="teams"><div class="team">${teamsLogo(data,m.local)}<b>${escActa(home)}</b><small>LOCAL</small></div><div class="score-main">${Number(m.homeScore||0)} — ${Number(m.awayScore||0)}<small>MARCADOR FINAL</small></div><div class="team">${teamsLogo(data,m.visitor)}<b>${escActa(away)}</b><small>VISITANTE</small></div></div></section><div class="stats"><div class="stat"><b>${goals}</b><span>Goles registrados</span></div><div class="stat"><b>${yellow}</b><span>Amarillas</span></div><div class="stat"><b>${red}</b><span>Rojas</span></div></div><main class="body"><div class="section"><h3>⚡ Cronología del partido</h3><p>Registro oficial de incidencias y acciones del encuentro.</p></div>${events}<div class="signatures"><div class="sign">Delegado / representante local<small>Firma</small></div><div class="sign">Árbitro / autoridad del partido<small>Firma</small></div><div class="sign">Delegado / representante visitante<small>Firma</small></div></div></main><footer class="foot"><span>${escActa(t.name||'Campeonato')} · ${escActa(t.season||'')}</span><span>Documento generado por <b>Campeonatos</b></span></footer></div>`;
-  return el;
+function matchData({tournament:t={}, match:m, teams={}, events={}}) {
+  const ids = [m.local, m.visitor];
+  const names = ids.map((id,i) => teams[id]?.name || (i ? 'Visitante' : 'Local'));
+  const scores = [m.homeScore, m.awayScore].map(n => valid(n) ? +n : '—');
+  const date = new Date(m.dateValue + 'T12:00:00Z');
+  const day = Number.isNaN(+date) ? 'Por definir' : date.toLocaleDateString('es-EC',
+    {day:'numeric', month:'long', year:'numeric', timeZone:'UTC'});
+  const half = Number(m.liveHalfMinutes ?? t.format?.halfMinutes);
+  const stage = [m.roundLabel || m.phase || 'Partido', m.group && 'Grupo ' + m.group].filter(Boolean).join(' · ');
+  const log = Object.values(events || {}).filter(Boolean).map(e => ({...e, type:String(e.type || '').toLowerCase()}))
+    .sort((a,b) => (parseFloat(a.minute) || 0) - (parseFloat(b.minute) || 0));
+  const header = `<header><div class="identity">${crest(t.logoUrl)}<div>
+    <div class="label green">Acta de partido · ${esc(t.season || date.getUTCFullYear() || 'Torneo')}</div>
+    <h1>${esc(t.name || 'Campeonato')}</h1></div></div>
+    <div class="issue"><div class="label green">Finalizado</div><strong>${esc(stage)}</strong></div></header>`;
+  const info = [['Fecha',day],['Hora',m.time || 'Sin registro'],['Duración',half > 0 ? `2 × ${half} min` : 'Sin registro'],
+    [m.venue || m.location ? 'Sede' : 'Localidad', m.venue || m.location || t.location || 'Sin registro']];
+  const club = i => `<div class="club">${crest(teams[ids[i]]?.logoUrl)}<strong>${esc(names[i])}</strong>
+    <span class="label">${i ? 'Visitante' : 'Local'}</span></div>`;
+  const pens = valid(m.penaltyHome) && valid(m.penaltyAway) && +m.penaltyHome !== +m.penaltyAway
+    ? `<div class="pens">Penales &nbsp;${+m.penaltyHome} – ${+m.penaltyAway}</div>` : '';
+  const stats = ids.map((id,i) => {
+    const count = type => log.filter(e => e.team === id && e.type === type).length;
+    return `<tr><td>${esc(names[i])}</td><td>${scores[i]}</td><td>${count('amarilla')}</td><td>${count('roja')}</td></tr>`;
+  }).join('');
+  const summary = `<div class="info">${info.map(([k,v]) => `<div><span class="label">${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
+    <div class="result">${club(0)}<div class="total"><div class="label">Marcador final</div>
+    <div class="score">${scores[0]} <span>–</span> ${scores[1]}</div>${pens}</div>${club(1)}</div>
+    <div class="line"><h2><span class="number">01</span>Resumen por equipo</h2></div>
+    <table class="stats"><thead><tr><th style="width:43%">Equipo</th><th>Goles</th><th>Amarillas</th><th>Rojas</th></tr></thead>
+    <tbody>${stats}</tbody></table>`;
+  const row = e => {
+    const type = new Map([['gol','Gol'],['amarilla','Amarilla'],['roja','Roja']]).get(e.type);
+    return `<tr><td class="minute">${e.minute != null && e.minute !== '' ? esc(e.minute)+'′' : '—'}</td>
+      <td class="event ${type ? e.type : ''}">${esc(type || e.type || 'Incidencia')}</td>
+      <td>${esc(e.player || '—')}</td><td>${esc(names[ids.indexOf(e.team)] || '—')}</td></tr>`;
+  };
+  const rows = log.length ? log.map(row) : ['<tr><td class="blank" colspan="4">Sin incidencias registradas.</td></tr>'];
+  const end = `<div class="line"><h2><span class="number">03</span>Observaciones del árbitro</h2></div>
+    <div class="notes"></div><div class="notes"></div><div class="notes"></div>
+    <div class="signs">${['Delegado local','Árbitro principal','Delegado visitante'].map(role =>
+      `<div>${role}<small>Nombre y firma</small></div>`).join('')}</div>`;
+  const title = `Acta-${safe(names[0])}-vs-${safe(names[1])}-${safe(m.dateValue || stage)}`;
+  return {header,summary,rows,end,title,caption:esc(names.join('  /  ') + '  ·  ' + day)};
 }
 
-async function waitForActaRender(el){
-  if(document.fonts?.ready) try{await document.fonts.ready;}catch{}
-  const imgs=[...el.querySelectorAll('img')];
-  await Promise.all(imgs.map(img=>new Promise(resolve=>{
-    if(img.complete){resolve();return;}
-    img.onload=resolve;img.onerror=resolve;setTimeout(resolve,3000);
-  })));
-  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+// Measure using the same A4 dimensions as the print document, including the
+// footer. Repeat table headers and keep the three signatures together.
+function paginate(doc, data) {
+  const pages = [];
+  function page(first) {
+    const el = doc.createElement('section');
+    el.className = 'page';
+    el.innerHTML = `<main>${data.header}${first ? data.summary : ''}</main>
+      <footer><b>CAMPEONATOS</b>${data.caption}<span>00 / 00</span></footer>`;
+    doc.body.append(el);
+    pages.push(el);
+    return el.querySelector('main');
+  }
+  const fits = main => main.offsetHeight + main.nextElementSibling.offsetHeight + 16 < main.parentElement.clientHeight - 22 * 96 / 25.4;
+  function table(main) {
+    main.insertAdjacentHTML('beforeend', `<div class="line"><h2><span class="number">02</span>Incidencias${pages.length > 1 ? ' · continuación' : ''}</h2></div>
+      <table><thead><tr><th style="width:10%">Min.</th><th style="width:20%">Acción</th><th style="width:39%">Jugador</th><th>Equipo</th></tr></thead><tbody></tbody></table>`);
+    return main.lastElementChild.tBodies[0];
+  }
+  let main = page(true);
+  let body = table(main);
+  for (const html of data.rows) {
+    body.insertAdjacentHTML('beforeend', html);
+    if (!fits(main)) {
+      const row = body.lastElementChild;
+      main = page(false);
+      body = table(main);
+      body.append(row);
+    }
+  }
+  main.insertAdjacentHTML('beforeend', '<section>' + data.end + '</section>');
+  if (!fits(main)) {
+    const closing = main.lastElementChild;
+    const last = page(false);
+    if (body.rows.length > 1) table(last).append(body.lastElementChild);
+    last.append(closing);
+  }
+  const closingPage = pages.at(-1).querySelector("main");
+  for (let i = 0; i < 3; i++) {
+    const line = closingPage.querySelector(".notes");
+    const extra = line.cloneNode();
+    line.after(extra);
+    if (!fits(closingPage)) { extra.remove(); break; }
+  }
+  pages.forEach((el,i) => el.querySelector('footer span').textContent = `Página ${i+1} de ${pages.length}`);
 }
 
-export async function downloadMatchActPDF({tournament,match,teams,events}){
-  if(!match || String(match.status||'').toLowerCase()!=='finalizado')
+export async function downloadMatchActPDF(input) {
+  if (input.match?.status?.toLowerCase() !== 'finalizado')
     throw new Error('El acta solo puede descargarse cuando el partido está finalizado.');
-
-  const data=actaData({tournament,match,teams,events});
-  const el=buildActaElement(data);
-  const css=[...el.querySelectorAll('style')].map(x=>x.textContent).join('\n');
-  const content=el.querySelector('.acta-page')?.outerHTML || el.innerHTML;
-  const title=`Acta-${safeName(data.home)}-vs-${safeName(data.away)}`;
-
-  // No abrimos una ventana nueva: usamos un iframe oculto para evitar
-  // bloqueadores de pop-ups. El navegador muestra su diálogo nativo de
-  // impresión y desde allí se puede seleccionar "Guardar como PDF".
-  const iframe=document.createElement('iframe');
-  iframe.setAttribute('aria-hidden','true');
-  iframe.style.cssText='position:fixed;width:1px;height:1px;left:-10000px;top:-10000px;border:0;opacity:0;pointer-events:none;';
-  document.body.appendChild(iframe);
-
-  const html=`<!doctype html><html><head><meta charset="utf-8"><title>${escActa(title)}</title><style>${css}
-  html,body{margin:0;padding:0;background:#fff}
-  @page{size:A4 portrait;margin:7mm}
-  body{display:flex;justify-content:center}
-  .acta-pdf-root{margin:0!important}
-  @media print{body{display:block}.acta-pdf-root{width:794px!important}}
-  </style></head><body><div class="acta-pdf-root">${content}</div></body></html>`;
-
-  try{
-    const doc=iframe.contentDocument || iframe.contentWindow.document;
+  const data = matchData(input);
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden','true');
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:none;pointer-events:none';
+  document.body.append(frame);
+  try {
+    const doc = frame.contentDocument;
     doc.open();
-    doc.write(html);
+    doc.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(data.title)}</title>
+      <style>${css}</style></head><body></body></html>`);
     doc.close();
-
-    await new Promise(resolve=>{
-      const finish=()=>setTimeout(resolve,250);
-      if(doc.readyState==='complete') finish();
-      else iframe.addEventListener('load',finish,{once:true});
-    });
-
-    const imgs=[...doc.images];
-    await Promise.all(imgs.map(img=>new Promise(resolve=>{
-      if(img.complete){resolve();return;}
-      img.onload=resolve; img.onerror=resolve; setTimeout(resolve,3000);
-    })));
-    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-
-    iframe.contentWindow.focus();
-    iframe.contentWindow.print();
-    return `${title}.pdf`;
+    paginate(doc, data);
+    await Promise.all([...doc.images].map(async img => {
+      try {
+        await Promise.race([img.decode(),new Promise((_,fail) => setTimeout(fail,5000))]);
+      } catch { img.remove(); }
+    }));
+    const printer = window.Capacitor?.Plugins?.ActaPrinter;
+    if (printer) {
+      // Embed public HTTPS crests before passing the offline document to Android.
+      for (const img of [...doc.images]) {
+        if (img.src.startsWith("data:")) continue;
+        try {
+          const canvas = doc.createElement("canvas");
+          const factor = Math.min(1, 512 / Math.max(img.naturalWidth,img.naturalHeight));
+          canvas.width = img.naturalWidth * factor; canvas.height = img.naturalHeight * factor;
+          canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+          img.src = canvas.toDataURL();
+        } catch { img.remove(); }
+      }
+      await printer.print({title:data.title, html:'<!doctype html>' + doc.documentElement.outerHTML});
+    } else {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    }
+    return data.title + '.pdf';
   } finally {
-    // Se elimina después de dar tiempo al navegador a abrir el diálogo.
-    setTimeout(()=>iframe.remove(),1500);
+    setTimeout(() => frame.remove(), 60000);
   }
 }
